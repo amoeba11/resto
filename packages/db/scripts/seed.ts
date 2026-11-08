@@ -1,4 +1,4 @@
-/** Loads the Grove & Grain demo data. Usage: pnpm db:seed */
+/** Loads the Zingerman's demo data. Usage: pnpm db:seed */
 import { createDb, resolvePgliteDir } from "../src/client";
 import { seedDemo } from "../src/seed";
 

@@ -47,9 +47,9 @@ describe("schema and seed", () => {
 
   it("writes forecasts with a weekend lift", async () => {
     const rows = await handle.db.select().from(forecasts).where(eq(forecasts.itemId, "whole-milk"));
-    const riverside = rows.filter((r) => r.outletId === "riverside");
-    const friday = riverside.find((r) => r.date === "2026-03-13");
-    const monday = riverside.find((r) => r.date === "2026-03-16");
+    const roadhouse = rows.filter((r) => r.outletId === "roadhouse");
+    const friday = roadhouse.find((r) => r.date === "2026-03-13");
+    const monday = roadhouse.find((r) => r.date === "2026-03-16");
     expect(friday!.qty).toBeGreaterThan(monday!.qty);
   });
 
@@ -57,7 +57,7 @@ describe("schema and seed", () => {
     await expect(
       handle.db.insert(purchaseOrders).values({
         orgId: DEMO_ORG_ID,
-        outletId: "riverside",
+        outletId: "roadhouse",
         supplierId: "no-such-supplier",
         deliveryDate: "2026-03-14",
       }),
@@ -67,7 +67,7 @@ describe("schema and seed", () => {
       .insert(purchaseOrders)
       .values({
         orgId: DEMO_ORG_ID,
-        outletId: "riverside",
+        outletId: "roadhouse",
         supplierId: "coastal-dairy",
         deliveryDate: "2026-03-14",
       })

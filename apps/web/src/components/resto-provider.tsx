@@ -18,6 +18,8 @@ import {
   type ApprovalStatus,
   type OrderStatus,
 } from "@resto/shared/fixtures";
+import { useQueryClient } from "@tanstack/react-query";
+import { setApiMember } from "@/lib/api";
 import { pathToRoute, routeToPath, type Panel } from "@/lib/navigation";
 
 type Scenario = { id: string; name: string; foodCost: number; spend: number; saved: string };
@@ -54,6 +56,14 @@ function useRestoState() {
 
   const navigate = useCallback((next: string) => router.push(routeToPath(next)), [router]);
 
+  // The role switcher decides who the API acts as; refetch everything when it changes.
+  const queryClient = useQueryClient();
+  setApiMember(role);
+  useEffect(() => {
+    setApiMember(role);
+    void queryClient.invalidateQueries();
+  }, [role, queryClient]);
+
   useEffect(() => {
     const handler = (event: Event) => navigate((event as CustomEvent<string>).detail);
     window.addEventListener("nav", handler);
@@ -69,7 +79,7 @@ function useRestoState() {
 
   function showToast(text: string, undo?: () => void) {
     setToast({ text, undo });
-    window.setTimeout(() => setToast(null), 4200);
+    window.setTimeout(() => setToast(null), undo ? 8000 : 4200);
   }
 
   function updateApproval(id: string, status: ApprovalStatus) {

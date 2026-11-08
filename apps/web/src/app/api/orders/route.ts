@@ -3,7 +3,7 @@ import { ORDER_STATUSES, type OrderStatus } from "@resto/shared";
 import { serviceContext } from "@/server/context";
 import { route } from "@/server/http";
 
-/** GET /api/orders?outlet=riverside&status=sent,confirmed */
+/** GET /api/orders?outlet=roadhouse&status=sent,confirmed */
 export const GET = route(async (request: Request) => {
   const params = new URL(request.url).searchParams;
   const status = params

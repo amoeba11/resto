@@ -77,10 +77,10 @@ describe("daily run", () => {
     const step = new InlineStep({ clock });
     const result = await orderingRunHandler(
       deps,
-      { orgId: DEMO_ORG_ID, outletId: "riverside" },
+      { orgId: DEMO_ORG_ID, outletId: "roadhouse" },
       step,
     );
-    expect(result.drafted).toBe(4);
+    expect(result.drafted).toBe(6);
     expect(step.sent.every((e) => e.name === EVENTS.orderDrafted)).toBe(true);
     drafted = step.sent.map((e) => e.data as { orgId: string; poId: string });
   });
@@ -99,7 +99,7 @@ describe("order lifecycle", () => {
           deps,
           {
             orgId: DEMO_ORG_ID,
-            from: "whatsapp:+14155550188",
+            from: "whatsapp:+17345550188",
             body: "Confirmed. We only have 13 whole milk today. Rest is all good. Driver arriving 10:45.",
             channel: "whatsapp",
             provider: "mock",

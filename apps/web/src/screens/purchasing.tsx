@@ -671,8 +671,8 @@ export function SuppliersPage({
                 {supplier.category}
               </Tag>
               <span>
-                {supplier.outlets.length === 4
-                  ? "All 4"
+                {supplier.outlets.length === 2
+                  ? "Both"
                   : `${supplier.outlets.length} outlets`}
               </span>
               <span>{supplier.reliability}%</span>
@@ -714,7 +714,7 @@ export function SupplierPage({
       <PageHeader
         icon="◇"
         title={supplier.name}
-        subtitle={`${supplier.category} supplier for Grove & Grain.`}
+        subtitle={`${supplier.category} supplier for Zingerman's.`}
         crumbs={["Purchasing", "Suppliers", supplier.name]}
       >
         <button
@@ -738,8 +738,8 @@ export function SupplierPage({
           ["Contact", supplier.contact],
           [
             "Outlets",
-            supplier.outlets.length === 4
-              ? "All 4"
+            supplier.outlets.length === 2
+              ? "Both"
               : `${supplier.outlets.length} outlets`,
           ],
         ]}

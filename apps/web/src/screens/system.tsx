@@ -167,7 +167,7 @@ export function AgentSettingsPage({
         </div>
         {[
           ["Today · 9:42 AM", "Confirmed Baker & Co. delivery", "Completed"],
-          ["Today · 8:18 AM", "Updated Riverside forecast", "Completed"],
+          ["Today · 8:18 AM", "Updated Roadhouse forecast", "Completed"],
           [
             "Yesterday · 4:36 PM",
             "Asked for approval: supplier price change",
@@ -210,7 +210,7 @@ export function IntegrationsPage({
       <PageHeader
         icon="⌘"
         title="Integrations"
-        subtitle="Connect the systems Grove & Grain already uses."
+        subtitle="Connect the systems Zingerman's already uses."
         crumbs={["Integrations"]}
       >
         <button
@@ -274,7 +274,7 @@ export function IntegrationsPage({
             </p>
             <label>
               Account email
-              <input defaultValue="ops@groveandgrain.com" />
+              <input defaultValue="ops@example.com" />
             </label>
             <div>
               <AppButton onClick={() => setConnecting(null)}>Cancel</AppButton>
@@ -344,7 +344,7 @@ export function SettingsPage({
           <div className="section-heading">
             <div>
               <h2>Outlets</h2>
-              <p>Four locations share this workspace.</p>
+              <p>Two Zingerman's restaurants share this workspace.</p>
             </div>
             <AppButton
               onClick={() => openPanel({ type: "new", title: "New outlet" })}
@@ -361,12 +361,7 @@ export function SettingsPage({
                 <strong>{outlet.name}</strong>
                 <small>
                   {
-                    [
-                      "112 Market St",
-                      "28 River Ave",
-                      "440 6th St",
-                      "Terminal 2",
-                    ][i]
+                    ["422 Detroit St", "2501 Jackson Rd"][i]
                   }
                 </small>
               </span>
@@ -457,12 +452,12 @@ export function SettingsPage({
             RESTO PRO
           </Tag>
           <h2>$399 per month</h2>
-          <p>Four outlets · All four agents · Unlimited team members</p>
+          <p>Two outlets · All four agents · Unlimited team members</p>
           <Properties
             items={[
               ["Next invoice", "April 1"],
               ["Payment method", "Visa ···· 1842"],
-              ["Billing email", "finance@groveandgrain.com"],
+              ["Billing email", "finance@example.com"],
             ]}
           />
           <AppButton

@@ -30,7 +30,29 @@ pnpm dev:inngest    # Inngest dev server on :8288, which runs the agent's workfl
 Without `pnpm dev:inngest` the API still works: steps that don't wait (checking limits, sending
 in-limit orders, reading replies, matching invoices) run in-process. Anything that waits on the
 owner or the clock (sending after an approval's undo window, chasing an unconfirmed order) needs
-Inngest, or use the "send now" endpoints once the window has passed.
+Inngest, or use the "Send now" buttons once the window has passed.
+
+## Demo walkthrough (Zingerman's Deli and Roadhouse)
+
+The demo restaurant is two real Ann Arbor restaurants, Zingerman's Deli (422 Detroit St) and
+Zingerman's Roadhouse (2501 Jackson Rd). Suppliers, contacts, prices and stock are made up.
+
+1. **Orders → ✦ Run Ordering agent.** It drafts 12 orders across both outlets. In-limit orders
+   (dairy, produce, bread) go out on WhatsApp at once; the rest land in Approvals.
+2. **Approvals.** Each row says why the agent stopped (the $1,074.50 Roadhouse meat order is
+   over the $500 limit; Good Eggs isn't an approved supplier). Approve one: it shows an Undo
+   countdown, and nothing is sent until it reaches zero.
+3. **Open the Roadhouse Coastal Dairy order.** "Why this quantity?" explains each line. In the
+   Conversation, play the supplier with a demo reply such as a short delivery or a price rise; the
+   agent reads it and flags the order.
+4. **Delivery check-in.** Enter what arrived, tick both checks, complete.
+5. **Snap invoice.** Paste the invoice text (or upload a photo with a Claude key). The agent
+   matches it against the order and the check-in, refuses to post a bill that doesn't match, and
+   drafts a credit request for the owner.
+6. **Home** sums it up: what went out, what needs you, orders in transit and what the agent did.
+
+Switch to Ana (outlet manager, Deli) in the sidebar to see the manager's view: she can approve
+Deli orders, not Roadhouse ones or credit requests.
 
 ## Where things live
 
@@ -46,7 +68,7 @@ Inngest, or use the "send now" endpoints once the window has passed.
 ## API
 
 Calls act as the demo owner (Daniel). Send `x-resto-member: ana` (or a `resto_member=ana`
-cookie) to act as Ana, the Downtown outlet manager.
+cookie) to act as Ana, the Deli outlet manager.
 
 | Method       | Path                                                                          | Does                                                                                 |
 | ------------ | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
@@ -83,6 +105,7 @@ Each integration switches on when its keys are set (see `.env.example`):
 ## Not yet
 
 - Supabase Auth and row-level security (requests act on the demo organisation).
-- The screens still use fixture data; they move to these endpoints one page at a time.
+- Home, Approvals, Orders, the Order page and Invoices run on live data. The other screens still
+  use the prototype's fixture data.
 - Voice calls to suppliers (the spec's open question; this starts with WhatsApp).
 - The forecast service: 5.1 reads the `forecasts` table, which the seed fills for now.

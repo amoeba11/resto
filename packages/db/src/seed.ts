@@ -1,7 +1,9 @@
 /**
- * Demo data for Grove & Grain, the four-outlet group the prototype screens are built around.
- * Names, prices and contacts follow packages/shared/src/fixtures so the API and the screens
- * describe the same restaurant. Safe to run more than once.
+ * Demo data for two Zingerman's restaurants in Ann Arbor: the Deli (422 Detroit St) and the
+ * Roadhouse (2501 Jackson Rd). The restaurants and addresses are real; suppliers, contacts,
+ * prices and stock levels are made up for the demo. The menus give a wide spread of
+ * ingredients: deli meats, cheese and rye at the Deli; barbecue, fried chicken, fish, mac and
+ * cheese and grits at the Roadhouse. Safe to run more than once.
  */
 import type { Db } from "./client";
 import {
@@ -16,32 +18,53 @@ import {
   teamMembers,
 } from "./schema";
 
-export const DEMO_ORG_ID = "grove-grain";
+export const DEMO_ORG_ID = "zingermans";
 export const DEMO_OWNER_ID = "mem_daniel";
 export const DEMO_MANAGER_ID = "mem_ana";
 
 const OUTLETS = [
-  { id: "downtown", name: "Downtown", address: "112 Market St" },
-  { id: "riverside", name: "Riverside", address: "28 River Ave" },
-  { id: "midtown", name: "Midtown", address: "440 6th St" },
-  { id: "airport", name: "Airport", address: "Terminal 2" },
+  { id: "deli", name: "Deli", address: "422 Detroit St" },
+  { id: "roadhouse", name: "Roadhouse", address: "2501 Jackson Rd" },
 ] as const;
 
 type OutletId = (typeof OUTLETS)[number]["id"];
 
 const ITEMS = [
+  // Dairy and cheese
   { id: "whole-milk", name: "Whole milk, 1 gal", category: "Dairy", unit: "gal" },
   { id: "oat-milk", name: "Oat milk, 32 oz", category: "Dairy", unit: "carton" },
   { id: "cream", name: "Heavy cream, 1 qt", category: "Dairy", unit: "qt" },
   { id: "butter", name: "Salted butter, 1 lb", category: "Dairy", unit: "lb" },
+  { id: "buttermilk", name: "Buttermilk, 1 qt", category: "Dairy", unit: "qt" },
+  { id: "swiss", name: "Swiss cheese", category: "Dairy", unit: "lb" },
+  { id: "cheddar", name: "Sharp cheddar", category: "Dairy", unit: "lb" },
+  { id: "cream-cheese", name: "Cream cheese", category: "Dairy", unit: "lb" },
+  // Meat and fish
+  { id: "corned-beef", name: "Corned beef", category: "Meat", unit: "lb" },
+  { id: "pastrami", name: "Pastrami", category: "Meat", unit: "lb" },
+  { id: "turkey", name: "Roast turkey breast", category: "Meat", unit: "lb" },
+  { id: "brisket", name: "Beef brisket", category: "Meat", unit: "lb" },
+  { id: "ribs", name: "Pork spare ribs", category: "Meat", unit: "lb" },
+  { id: "chicken", name: "Whole chicken", category: "Meat", unit: "bird" },
+  { id: "ground-beef", name: "Ground beef", category: "Meat", unit: "lb" },
+  { id: "cod", name: "Cod fillet", category: "Fish", unit: "lb" },
+  // Produce
+  { id: "potatoes", name: "Russet potatoes", category: "Produce", unit: "lb" },
+  { id: "onions", name: "Yellow onions", category: "Produce", unit: "lb" },
+  { id: "tomatoes", name: "Tomatoes", category: "Produce", unit: "lb" },
+  { id: "romaine", name: "Romaine", category: "Produce", unit: "head" },
+  { id: "cabbage", name: "Green cabbage", category: "Produce", unit: "head" },
+  // Bakery
+  { id: "rye", name: "Jewish rye loaf", category: "Bakery", unit: "loaf" },
+  { id: "brioche-buns", name: "Brioche buns", category: "Bakery", unit: "bun" },
+  // Pantry
   { id: "eggs", name: "Free-range eggs, dozen", category: "Pantry", unit: "dozen" },
-  { id: "yogurt", name: "Greek yogurt, 2 lb", category: "Pantry", unit: "tub" },
-  { id: "spinach", name: "Spinach", category: "Produce", unit: "kg" },
-  { id: "avocado", name: "Avocado", category: "Produce", unit: "each" },
-  { id: "tomatoes", name: "Tomatoes", category: "Produce", unit: "kg" },
-  { id: "salmon", name: "Salmon portions", category: "Protein", unit: "portion" },
-  { id: "croissants", name: "Croissants", category: "Bakery", unit: "each" },
-  { id: "coffee", name: "House coffee beans", category: "Coffee", unit: "kg" },
+  { id: "grits", name: "Stone-ground grits", category: "Pantry", unit: "lb" },
+  { id: "macaroni", name: "Elbow macaroni", category: "Pantry", unit: "lb" },
+  { id: "sauerkraut", name: "Sauerkraut", category: "Pantry", unit: "lb" },
+  { id: "pickles", name: "Dill pickles", category: "Pantry", unit: "gal" },
+  // Coffee
+  { id: "coffee", name: "House coffee beans", category: "Coffee", unit: "lb" },
 ] as const;
 
 type ItemId = (typeof ITEMS)[number]["id"];
@@ -52,7 +75,7 @@ const SUPPLIERS = [
     name: "FreshFields",
     category: "Produce",
     contactName: "Maya",
-    phone: "+14155550132",
+    phone: "+17345550132",
     leadTimeDays: 1,
     minOrderValue: 100,
   },
@@ -61,16 +84,25 @@ const SUPPLIERS = [
     name: "Coastal Dairy",
     category: "Dairy",
     contactName: "Marco",
-    phone: "+14155550188",
+    phone: "+17345550188",
     leadTimeDays: 0,
     minOrderValue: 75,
+  },
+  {
+    id: "northbank",
+    name: "Northbank Meats",
+    category: "Meat & fish",
+    contactName: "Jerome",
+    phone: "+17345550161",
+    leadTimeDays: 1,
+    minOrderValue: 150,
   },
   {
     id: "baker-co",
     name: "Baker & Co.",
     category: "Bakery",
     contactName: "Noah",
-    phone: "+14155550191",
+    phone: "+17345550191",
     leadTimeDays: 2,
     minOrderValue: 50,
   },
@@ -79,7 +111,7 @@ const SUPPLIERS = [
     name: "Bean Works",
     category: "Coffee",
     contactName: "Lina",
-    phone: "+14155550144",
+    phone: "+17345550144",
     leadTimeDays: 3,
     minOrderValue: 200,
   },
@@ -88,7 +120,7 @@ const SUPPLIERS = [
     name: "Good Eggs",
     category: "Pantry",
     contactName: "Sam",
-    phone: "+14155550155",
+    phone: "+17345550155",
     leadTimeDays: 1,
     minOrderValue: 60,
   },
@@ -97,7 +129,7 @@ const SUPPLIERS = [
     name: "Meadow Co.",
     category: "Dairy",
     contactName: "Priya",
-    phone: "+14155550177",
+    phone: "+17345550177",
     leadTimeDays: 1,
     minOrderValue: 100,
   },
@@ -109,43 +141,76 @@ const SUPPLIER_ITEMS: [string, ItemId, number, number, number][] = [
   ["coastal-dairy", "oat-milk", 2.66, 6, 1],
   ["coastal-dairy", "cream", 4.2, 1, 1],
   ["coastal-dairy", "butter", 3.8, 1, 1],
+  ["coastal-dairy", "buttermilk", 1.95, 1, 1],
+  ["coastal-dairy", "swiss", 7.4, 5, 1],
+  ["coastal-dairy", "cheddar", 6.2, 5, 1],
+  ["coastal-dairy", "cream-cheese", 3.9, 3, 1],
   ["meadow-co", "whole-milk", 3.55, 1, 2],
   ["meadow-co", "oat-milk", 2.45, 6, 2],
+  ["meadow-co", "cheddar", 5.95, 5, 2],
+  ["northbank", "corned-beef", 7.8, 10, 1],
+  ["northbank", "pastrami", 9.2, 10, 1],
+  ["northbank", "turkey", 6.5, 10, 1],
+  ["northbank", "brisket", 6.4, 10, 1],
+  ["northbank", "ribs", 4.1, 10, 1],
+  ["northbank", "chicken", 9.5, 6, 1],
+  ["northbank", "ground-beef", 5.2, 10, 1],
+  ["northbank", "cod", 11.5, 5, 1],
+  ["freshfields", "potatoes", 0.75, 50, 1],
+  ["freshfields", "onions", 0.9, 25, 1],
+  ["freshfields", "tomatoes", 2.4, 10, 1],
+  ["freshfields", "romaine", 1.8, 12, 1],
+  ["freshfields", "cabbage", 1.6, 6, 1],
+  ["baker-co", "rye", 5.25, 6, 1],
+  ["baker-co", "brioche-buns", 2.1, 12, 1],
   ["good-eggs", "eggs", 5.5, 1, 1],
-  ["good-eggs", "yogurt", 5.25, 1, 1],
-  ["good-eggs", "salmon", 9, 1, 1],
-  ["freshfields", "spinach", 4.2, 1, 1],
-  ["freshfields", "avocado", 2.57, 12, 1],
-  ["freshfields", "tomatoes", 3.4, 1, 1],
-  ["baker-co", "croissants", 2.1, 12, 1],
+  ["good-eggs", "grits", 5.25, 1, 1],
+  ["good-eggs", "macaroni", 1.6, 10, 1],
+  ["good-eggs", "sauerkraut", 2.2, 5, 1],
+  ["good-eggs", "pickles", 14, 1, 1],
   ["bean-works", "coffee", 18.5, 1, 1],
 ];
 
 /** [outlet, item, par, on hand, daily usage]. */
 const STOCK: [OutletId, ItemId, number, number, number][] = [
-  ["riverside", "whole-milk", 20, 8, 18],
-  ["riverside", "oat-milk", 18, 9, 16],
-  ["riverside", "cream", 10, 4, 7],
-  ["riverside", "butter", 12, 7, 6],
-  ["riverside", "eggs", 12, 6, 10],
-  ["riverside", "yogurt", 8, 3, 6],
-  ["riverside", "croissants", 28, 36, 30],
-  ["riverside", "coffee", 6, 4.5, 2.5],
-  ["downtown", "whole-milk", 24, 16, 22],
-  ["downtown", "oat-milk", 24, 20, 20],
-  ["downtown", "cream", 10, 8, 6],
-  ["downtown", "butter", 12, 10, 5],
-  ["downtown", "spinach", 5, 3.2, 4],
-  ["downtown", "avocado", 24, 28, 30],
-  ["downtown", "tomatoes", 10, 6, 7],
-  ["downtown", "eggs", 14, 9, 12],
-  ["downtown", "coffee", 6, 5, 3],
-  ["midtown", "tomatoes", 12, 14, 8],
-  ["midtown", "croissants", 28, 20, 26],
-  ["midtown", "coffee", 5, 2, 2],
-  ["airport", "salmon", 20, 22, 14],
-  ["airport", "croissants", 36, 30, 34],
-  ["airport", "coffee", 8, 6, 3.5],
+  // Roadhouse: barbecue, fried chicken, fish, burgers, mac and cheese, grits, coffee
+  ["roadhouse", "whole-milk", 20, 8, 18],
+  ["roadhouse", "oat-milk", 18, 9, 16],
+  ["roadhouse", "cream", 10, 4, 7],
+  ["roadhouse", "butter", 12, 7, 6],
+  ["roadhouse", "buttermilk", 8, 3, 5],
+  ["roadhouse", "cheddar", 15, 6, 8],
+  ["roadhouse", "brisket", 40, 18, 22],
+  ["roadhouse", "ribs", 50, 20, 28],
+  ["roadhouse", "chicken", 30, 12, 16],
+  ["roadhouse", "ground-beef", 30, 15, 18],
+  ["roadhouse", "cod", 15, 6, 8],
+  ["roadhouse", "potatoes", 60, 25, 35],
+  ["roadhouse", "onions", 30, 12, 15],
+  ["roadhouse", "tomatoes", 20, 9, 12],
+  ["roadhouse", "romaine", 24, 10, 14],
+  ["roadhouse", "brioche-buns", 28, 36, 30],
+  ["roadhouse", "eggs", 12, 6, 10],
+  ["roadhouse", "grits", 8, 3, 6],
+  ["roadhouse", "macaroni", 25, 8, 12],
+  ["roadhouse", "coffee", 6, 4.5, 2.5],
+  // Deli: Reubens, pastrami and turkey sandwiches, potato salad, slaw, bagels
+  ["deli", "corned-beef", 45, 20, 30],
+  ["deli", "pastrami", 35, 14, 22],
+  ["deli", "turkey", 25, 12, 15],
+  ["deli", "swiss", 20, 9, 12],
+  ["deli", "cream-cheese", 10, 4, 5],
+  ["deli", "rye", 30, 12, 18],
+  ["deli", "sauerkraut", 20, 8, 10],
+  ["deli", "pickles", 6, 2, 3],
+  ["deli", "potatoes", 40, 15, 20],
+  ["deli", "onions", 20, 8, 9],
+  ["deli", "tomatoes", 15, 7, 9],
+  ["deli", "romaine", 12, 5, 6],
+  ["deli", "cabbage", 10, 4, 5],
+  ["deli", "whole-milk", 12, 6, 8],
+  ["deli", "eggs", 15, 7, 9],
+  ["deli", "coffee", 6, 3, 2],
 ];
 
 const FORECAST_DAYS = 14;
@@ -165,9 +230,9 @@ export async function seedDemo(db: Db, options: { today?: Date } = {}): Promise<
       .insert(organisations)
       .values({
         id: DEMO_ORG_ID,
-        name: "Grove & Grain",
+        name: "Zingerman's",
         currency: "USD",
-        timezone: "America/Los_Angeles",
+        timezone: "America/Detroit",
       })
       .onConflictDoNothing();
 
@@ -183,16 +248,16 @@ export async function seedDemo(db: Db, options: { today?: Date } = {}): Promise<
           id: DEMO_OWNER_ID,
           orgId: DEMO_ORG_ID,
           name: "Daniel Brooks",
-          email: "daniel@groveandgrain.com",
+          email: "daniel@example.com",
           role: "owner",
         },
         {
           id: DEMO_MANAGER_ID,
           orgId: DEMO_ORG_ID,
           name: "Ana Ruiz",
-          email: "ana@groveandgrain.com",
+          email: "ana@example.com",
           role: "manager",
-          outletId: "downtown",
+          outletId: "deli",
         },
       ])
       .onConflictDoNothing();
@@ -271,7 +336,7 @@ export async function seedDemo(db: Db, options: { today?: Date } = {}): Promise<
           enabled: true,
           spendCapPerOrder: 500,
           priceRiseThresholdPct: 5,
-          approvedSupplierIds: ["freshfields", "coastal-dairy", "baker-co"],
+          approvedSupplierIds: ["freshfields", "coastal-dairy", "baker-co", "northbank"],
         },
         { id: "lim_insights_all", orgId: DEMO_ORG_ID, agent: "insights", enabled: true },
         { id: "lim_labor_all", orgId: DEMO_ORG_ID, agent: "labor", enabled: true },

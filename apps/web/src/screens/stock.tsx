@@ -38,7 +38,7 @@ export function CountPage({
       "home",
     )
   const [reason, setReason] = useState("Spoiled")
-  const activeOutlet = selectedOutlet === "all" ? "downtown" : selectedOutlet
+  const activeOutlet = selectedOutlet === "all" ? "deli" : selectedOutlet
   const countItems = inventory
     .filter((item) => item.outlet === activeOutlet || item.outlet === "all")
     .slice(0, 5)
@@ -609,11 +609,11 @@ export function WastePage({
   const [special, setSpecial] = useState(false)
   const [promote, setPromote] = useState(true)
   const risk = [
-    ["Spinach", "1 day", "$84", "Make a special", "downtown"],
-    ["Strawberries", "2 days", "$68", "Promote to fans", "riverside"],
-    ["Salmon portions", "1 day", "$54", "Transfer", "airport"],
-    ["Avocado", "3 days", "$42", "Lower par", "midtown"],
-    ["Croissants", "Today", "$36", "Cut prep", "riverside"],
+    ["Spinach", "1 day", "$84", "Make a special", "deli"],
+    ["Strawberries", "2 days", "$68", "Promote to fans", "roadhouse"],
+    ["Salmon portions", "1 day", "$54", "Transfer", "roadhouse"],
+    ["Avocado", "3 days", "$42", "Lower par", "deli"],
+    ["Croissants", "Today", "$36", "Cut prep", "roadhouse"],
   ]
   const visibleRisk =
     selectedOutlet === "all"
@@ -633,9 +633,9 @@ export function WastePage({
             id: "waste-transfer-new",
             type: "WASTE",
             title: "Transfer 6 salmon portions",
-            reason: "Airport → Riverside · Use by tomorrow",
+            reason: "Roadhouse → Deli · Use by tomorrow",
             value: "$72 saved",
-            outlet: "airport",
+            outlet: "roadhouse",
             status: "pending",
             relatedId: "waste-salmon",
             sentMessage: "transfer requested",
@@ -678,7 +678,7 @@ export function WastePage({
         ]}
       />
       <AgentCallout>
-        Spinach at Downtown is this week’s biggest leak: $84 at risk. Turn it
+        Spinach at Deli is this week’s biggest leak: $84 at risk. Turn it
         into a lunch special today and cut tomorrow’s prep by 20%.
       </AgentCallout>
       <section className="database">
@@ -718,10 +718,8 @@ export function WastePage({
           <h2>Waste by outlet</h2>
           <div className="bar-chart">
             {[
-              ["Downtown", 62],
-              ["Riverside", 84],
-              ["Midtown", 43],
-              ["Airport", 69],
+              ["Deli", 74],
+              ["Roadhouse", 88],
             ].map(([name, value]) => (
               <div key={name}>
                 <i style={{ height: `${value}%` }} />

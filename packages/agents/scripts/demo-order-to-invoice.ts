@@ -51,14 +51,14 @@ const approve = async (opts: { if?: string }) => {
   return { data: { approvalId } };
 };
 
-say("5.1–5.2 The Ordering agent drafts Riverside's orders");
+say("5.1–5.2 The Ordering agent drafts Roadhouse's orders");
 const run = new InlineStep({ clock });
-await orderingRunHandler(deps, { orgId: DEMO_ORG_ID, outletId: "riverside" }, run);
+await orderingRunHandler(deps, { orgId: DEMO_ORG_ID, outletId: "roadhouse" }, run);
 const drafted = run.sent.map((e) => e.data as { orgId: string; poId: string });
 for (const d of drafted) {
   const o = await getOrder(ctx, d.poId);
   console.log(
-    `  ${o.supplier.name.padEnd(14)} ${usd(o.total).padStart(8)}  ${o.lines.length} items`,
+    `  ${o.supplier.name.padEnd(16)} ${usd(o.total).padStart(10)}  ${o.lines.length} item${o.lines.length === 1 ? "" : "s"}`,
   );
 }
 const coastal = (await Promise.all(drafted.map((d) => getOrder(ctx, d.poId)))).find(

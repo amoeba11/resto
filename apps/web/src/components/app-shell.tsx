@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Sidebar } from "@/components/sidebar";
 import { AskResto, CommandPalette, SidePanel } from "@/components/overlays";
 import { useResto } from "@/components/resto-provider";
+import { useApprovals } from "@/lib/api";
 
 const anaRoutes = [
   "home",
@@ -25,6 +26,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { role, route, navigate, setSelectedOutlet, setPalette } = s;
   const [mobileMenu, setMobileMenu] = useState(false);
   const [collapsed, setCollapsed] = useState<string[]>([]);
+  const pendingApprovals = useApprovals({ outlet: s.selectedOutlet });
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
@@ -38,7 +40,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [setPalette]);
 
   useEffect(() => {
-    if (role === "ana" || role === "leila") setSelectedOutlet("downtown");
+    if (role === "ana" || role === "leila") setSelectedOutlet("deli");
     if (
       role === "ana" &&
       !anaRoutes.some((allowed) =>
@@ -52,7 +54,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="app-shell">
       <header className="mobile-appbar">
         <button onClick={() => setMobileMenu(true)}>☰</button>
-        <strong>Grove & Grain</strong>
+        <strong>Zingerman's</strong>
         <button onClick={() => s.setPanel({ type: "edit", title: "Page options" })}>⋯</button>
       </header>
       <Sidebar
@@ -60,7 +62,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         navigate={navigate}
         selectedOutlet={s.selectedOutlet}
         setSelectedOutlet={setSelectedOutlet}
-        pending={s.pending.length}
+        pending={pendingApprovals.data?.length ?? 0}
         role={role}
         setRole={s.setRole}
         collapsed={collapsed}
