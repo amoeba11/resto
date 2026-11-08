@@ -13,3 +13,4 @@ export * from "./ordering/delivery";
 export * from "./invoices/ingest";
 export * from "./invoices/match";
 export * from "./invoices/settle";
+export * from "./text";
