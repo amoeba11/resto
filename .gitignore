@@ -1,0 +1,31 @@
+node_modules/
+.pnpm-store/
+.turbo/
+.next/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+.env
+.env.*
+!.env.example
+
+# local Postgres (PGlite) data directory
+.pglite/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Supabase CLI local state
+supabase/.temp/
+supabase/.branches/
+
+# Windows download artifacts
+*:Zone.Identifier
+*Zone.Identifier
+
+.DS_Store

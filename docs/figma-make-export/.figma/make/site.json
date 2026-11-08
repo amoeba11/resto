@@ -1,0 +1,11 @@
+{
+  "title": "Resto Wireframes",
+  "description": "A task-first wireframing tool for designers, helping create clean, Notion-inspired midfi layouts with clear structure and intentional visual hierarchy.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

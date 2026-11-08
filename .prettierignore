@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+.next
+.turbo
+.pglite
+supabase/seed.sql
+services/forecast/.venv
+docs/figma-make-export
