@@ -76,4 +76,15 @@ export const round2 = (n: number) => Math.round(n * 100) / 100;
 export const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
 /** "12 gal" / "3.2 kg" without trailing zeros. */
-export const qtyLabel = (qty: number, unit: string) => `${round3(qty)} ${unit}`;
+/** Count units that read better in the plural ("12 cartons"); measures stay as they are ("12 gal"). */
+const PLURAL_UNITS = new Set(["carton", "tub", "portion", "case", "bag", "box", "bottle", "loaf"]);
+
+export const qtyLabel = (qty: number, unit: string) =>
+  `${round3(qty)} ${round3(qty) !== 1 && PLURAL_UNITS.has(unit) ? `${unit}s` : unit}`;
+
+export const CHANNEL_LABELS: Record<string, string> = {
+  whatsapp: "WhatsApp",
+  sms: "SMS",
+  email: "email",
+  voice: "phone",
+};

@@ -20,7 +20,7 @@ import { audit, logAgentAction } from "../audit";
 import { nowOf, ORDERING_AGENT, type ServiceContext } from "../context";
 import { shortDate } from "../dates";
 import { notFound } from "../errors";
-import { qtyLabel, usd } from "../text";
+import { CHANNEL_LABELS, qtyLabel, usd } from "../text";
 import { evaluateOrderLimits, reviewOrder } from "./draft";
 
 export type SendResult =
@@ -162,7 +162,7 @@ export async function sendOrder(
       kind: "send_order",
       status: "done",
       outletId: order.outletId,
-      summary: `Sent ${supplier.name} order for ${outlet.name} by ${supplier.preferredChannel} · ${usd(order.total)}`,
+      summary: `Sent ${supplier.name} order for ${outlet.name} by ${CHANNEL_LABELS[supplier.preferredChannel] ?? supplier.preferredChannel} · ${usd(order.total)}`,
       subject,
       toolCalls: [{ tool: "send_message", provider: sent.provider, externalId: sent.externalId }],
     });
