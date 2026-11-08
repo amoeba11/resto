@@ -12,7 +12,10 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "db:generate": "pnpm --filter @resto/db db:generate",
+    "db:migrate": "pnpm --filter @resto/db db:migrate",
+    "db:seed": "pnpm --filter @resto/db db:seed"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
