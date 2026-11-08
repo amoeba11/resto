@@ -335,6 +335,9 @@ importers:
         specifier: ^0.45.4
         version: 0.45.4(@electric-sql/pglite@0.5.15)(@opentelemetry/api@1.10.0)(@types/pg@8.15.6)(postgres@4.1.0)
     devDependencies:
+      '@resto/integrations':
+        specifier: workspace:*
+        version: link:../integrations
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6

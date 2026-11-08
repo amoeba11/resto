@@ -69,13 +69,21 @@ const ts = (name: string) => timestamp(name, { withTimezone: true });
 
 /** Why the agent suggested a quantity. Shown as "Why this quantity?" on the order page. */
 export type LineExplanation = {
+  /** Forecast usage on the delivery day(s) the order has to cover. */
   forecast: number;
   forecastDays: number;
   forecastSource: "forecast" | "par_only";
+  /** Safety buffer on top of the forecast, e.g. 0.1 for 10%. */
   buffer: number;
   par: number;
   onHand: number;
+  /** Already ordered and arriving by the delivery date. */
   onOrder: number;
+  /** Expected usage between now and the delivery arriving. */
+  usageBeforeDelivery: number;
+  /** Stock expected when the delivery arrives: on hand, plus orders landing first, minus use before then. */
+  projectedOnHand: number;
+  /** max(par, forecast × (1 + buffer)). */
   target: number;
   rawNeed: number;
   packSize: number;
@@ -107,7 +115,7 @@ export type DeliveryChecklist = {
 };
 
 export type MatchDiscrepancy = {
-  code: "price_over" | "qty_over_delivered" | "not_ordered" | "total_mismatch";
+  code: "price_over" | "qty_over_delivered" | "not_ordered" | "total_mismatch" | "no_order";
   message: string;
   poLineId?: string;
   invoiceLineId?: string;
