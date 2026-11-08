@@ -15,7 +15,8 @@
     "format": "prettier --write .",
     "db:generate": "pnpm --filter @resto/db db:generate",
     "db:migrate": "pnpm --filter @resto/db db:migrate",
-    "db:seed": "pnpm --filter @resto/db db:seed"
+    "db:seed": "pnpm --filter @resto/db db:seed",
+    "demo:order-to-invoice": "pnpm --filter @resto/agents demo"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
