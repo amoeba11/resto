@@ -1,0 +1,352 @@
+/* Additions for the screens wired to live data. Same tokens and scale as the prototype. */
+
+.approval-row.selectable .approval-copy {
+  gap: 10px;
+}
+.row-select {
+  margin-top: 5px;
+  accent-color: var(--blue);
+}
+.chip-select {
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 10px;
+}
+.bulk-bar .app-button {
+  min-height: 28px;
+}
+
+.history-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.history-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 11px 4px;
+  border: 0;
+  background: #fff;
+  font-size: 12px;
+  text-align: left;
+}
+.history-main:hover {
+  background: var(--sidebar);
+}
+.history-main span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history-main small,
+.history-sent {
+  color: var(--muted);
+  font-size: 11px;
+}
+.history-sent {
+  padding-right: 4px;
+}
+.undo-chip {
+  flex: 0 0 auto;
+  padding: 4px 9px;
+  border: 1px solid #cfceca;
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.undo-chip:hover {
+  background: var(--sidebar);
+}
+.undo-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -16px 0 26px;
+  padding: 10px 14px;
+  border-radius: 4px;
+  background: #f6e8d8;
+  color: #9a5b24;
+  font-size: 12px;
+}
+
+.run-now {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 4px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.alert-callout.warn {
+  border-left-color: #c98a3c;
+  background: #faf2e7;
+}
+.alert-callout.warn > b {
+  color: #9a5b24;
+}
+
+.live-lines {
+  margin-top: 28px;
+  border-top: 1px solid var(--line);
+  overflow-x: auto;
+}
+.live-lines .tr {
+  display: grid;
+  grid-template-columns: minmax(170px, 2fr) repeat(5, minmax(64px, 0.8fr)) minmax(90px, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 2px;
+  font-size: 12px;
+}
+.live-lines .th {
+  min-height: 32px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 10px;
+}
+.line-group {
+  border-bottom: 1px solid var(--line);
+}
+.line-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 7px 0;
+}
+.line-item strong {
+  font-weight: 500;
+}
+.live-lines input {
+  width: 72px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  outline: 0;
+  font-variant-numeric: tabular-nums;
+}
+.live-lines input:focus {
+  border-color: #9aafca;
+}
+.live-lines .neg {
+  color: #a34d4d;
+  font-weight: 600;
+}
+.live-lines small {
+  color: var(--muted);
+  font-weight: 400;
+}
+.why-line {
+  max-width: 640px;
+  margin: -4px 0 10px;
+  padding: 8px 10px;
+  background: var(--sidebar);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.message-body {
+  white-space: pre-line;
+}
+.message .parsed {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.composer {
+  max-width: 700px;
+  margin: 18px 0 0 55px;
+  padding: 14px;
+  border: 1px dashed #cfceca;
+  border-radius: 4px;
+}
+.composer small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.composer .suggestion-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+.composer .suggestion-row button {
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: left;
+}
+.composer .suggestion-row button:hover {
+  color: var(--ink);
+  background: var(--sidebar);
+}
+.composer-row {
+  display: flex;
+  gap: 8px;
+}
+.composer-row input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  outline: 0;
+  font-size: 12px;
+}
+
+.checkin-lines {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 6px 22px;
+  margin-bottom: 12px;
+}
+.delivery-check .checkin-lines label {
+  display: grid;
+  grid-template-columns: 1fr 70px 36px;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.checkin-lines input {
+  width: 70px;
+  margin: 0;
+  padding: 5px 7px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.checkin-lines small {
+  color: var(--muted);
+}
+.muted-line {
+  margin: 4px 0 14px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.linked-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 520px;
+  margin-bottom: 10px;
+  padding: 10px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  font-size: 12px;
+  text-align: left;
+}
+.linked-row:hover {
+  background: var(--sidebar);
+}
+
+.audit-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+.audit-list li {
+  display: grid;
+  grid-template-columns: 90px 1fr 70px;
+  gap: 10px;
+  color: var(--ink);
+}
+.audit-list li span:first-child,
+.audit-list small {
+  color: var(--muted);
+}
+
+.invoice-lines.live .tr {
+  grid-template-columns: 1.4fr 1.1fr 0.8fr 0.7fr 0.8fr;
+  font-variant-numeric: tabular-nums;
+}
+.discrepancies {
+  display: grid;
+  gap: 8px;
+  margin: 18px 0 0;
+  padding: 14px;
+  border-left: 3px solid #b86658;
+  background: #f7eeee;
+  list-style: none;
+  font-size: 12px;
+}
+.discrepancies li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.discrepancies b {
+  color: #a34d4d;
+  font-variant-numeric: tabular-nums;
+}
+.discrepancies .total {
+  padding-top: 8px;
+  border-top: 1px solid #ead6d6;
+  font-weight: 600;
+}
+.credit-request {
+  margin-top: 38px;
+}
+.credit-request h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
+}
+.form-error {
+  color: #a34d4d !important;
+}
+.panel-body input[type="file"] {
+  padding: 6px;
+}
+
+@media (max-width: 680px) {
+  .composer {
+    margin-left: 0;
+  }
+  .undo-banner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .audit-list li {
+    grid-template-columns: 70px 1fr;
+  }
+  .audit-list small {
+    display: none;
+  }
+}
+
+/* The prototype rotates every span in an open toggle's button; keep the count tag upright. */
+.toggle.open > button > .tag {
+  transform: none;
+}

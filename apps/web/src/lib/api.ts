@@ -1,0 +1,255 @@
+"use client";
+
+/**
+ * Typed client for the Resto API. Response types come from the domain read models, with dates
+ * as they arrive over JSON (strings). Queries poll so agent work shows up without a refresh.
+ */
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type {
+  getInvoice,
+  getOrder,
+  listAgentActions,
+  listApprovals,
+  listInvoices,
+  listOrders,
+  MatchResult,
+} from "@resto/domain";
+
+type Json<T> = T extends Date
+  ? string
+  : T extends (infer U)[]
+    ? Json<U>[]
+    : T extends object
+      ? { [K in keyof T]: Json<T[K]> }
+      : T;
+
+export type OrderSummary = Json<Awaited<ReturnType<typeof listOrders>>[number]>;
+export type OrderDetail = Json<Awaited<ReturnType<typeof getOrder>>>;
+export type OrderLine = OrderDetail["lines"][number];
+export type Approval = Json<Awaited<ReturnType<typeof listApprovals>>[number]>;
+export type InvoiceSummary = Json<Awaited<ReturnType<typeof listInvoices>>[number]>;
+export type InvoiceDetail = Json<Awaited<ReturnType<typeof getInvoice>>>;
+export type AgentAction = Json<Awaited<ReturnType<typeof listAgentActions>>[number]>;
+export type Integrations = {
+  messaging: "connected" | "mock";
+  accounting: "connected" | "mock";
+  claude: "connected" | "mock";
+};
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly body: unknown,
+  ) {
+    super(message);
+  }
+}
+
+/** The person acting, from the role switcher: "daniel" (owner), "leila" (owner) or "ana" (manager). */
+let member = "daniel";
+export function setApiMember(next: string) {
+  member = next;
+}
+
+async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const isForm = init.body instanceof FormData;
+  const res = await fetch(path, {
+    ...init,
+    headers: {
+      ...(isForm ? {} : { "Content-Type": "application/json" }),
+      "x-resto-member": member,
+      ...init.headers,
+    },
+  });
+  const body = (await res.json().catch(() => null)) as (T & { message?: string }) | null;
+  if (!res.ok && res.status !== 409) {
+    throw new ApiError(res.status, body?.message ?? `Request failed (${res.status})`, body);
+  }
+  if (res.status === 409 && body?.message) throw new ApiError(409, body.message, body);
+  return body as T;
+}
+
+const POLL_MS = 4000;
+const qs = (params: Record<string, string | number | undefined>) => {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(params))
+    if (v !== undefined && v !== "" && v !== "all") q.set(k, String(v));
+  const s = q.toString();
+  return s ? `?${s}` : "";
+};
+
+// ---------------------------------------------------------------------------
+// Queries
+
+export const useOrders = (outlet?: string) =>
+  useQuery({
+    queryKey: ["orders", outlet ?? "all"],
+    queryFn: () =>
+      api<{ orders: OrderSummary[] }>(`/api/orders${qs({ outlet })}`).then((r) => r.orders),
+    refetchInterval: POLL_MS,
+  });
+
+export const useOrder = (id: string) =>
+  useQuery({
+    queryKey: ["order", id],
+    queryFn: () =>
+      api<{ order: OrderDetail }>(`/api/orders/${encodeURIComponent(id)}`).then((r) => r.order),
+    refetchInterval: POLL_MS,
+  });
+
+export type ApprovalQuery = {
+  status?: string;
+  kind?: string;
+  outlet?: string;
+  minValue?: number;
+  since?: string;
+};
+export const useApprovals = (query: ApprovalQuery = {}) =>
+  useQuery({
+    queryKey: ["approvals", query],
+    queryFn: () =>
+      api<{ approvals: Approval[] }>(
+        `/api/approvals${qs({ status: query.status ?? "pending", kind: query.kind, outlet: query.outlet, minValue: query.minValue, since: query.since })}`,
+      ).then((r) => r.approvals),
+    refetchInterval: POLL_MS,
+  });
+
+export const useInvoices = () =>
+  useQuery({
+    queryKey: ["invoices"],
+    queryFn: () => api<{ invoices: InvoiceSummary[] }>("/api/invoices").then((r) => r.invoices),
+    refetchInterval: POLL_MS,
+  });
+
+export const useInvoice = (id: string) =>
+  useQuery({
+    queryKey: ["invoice", id],
+    queryFn: () =>
+      api<{ invoice: InvoiceDetail }>(`/api/invoices/${encodeURIComponent(id)}`).then(
+        (r) => r.invoice,
+      ),
+    refetchInterval: POLL_MS,
+  });
+
+export const useActivity = (limit = 20) =>
+  useQuery({
+    queryKey: ["activity", limit],
+    queryFn: () =>
+      api<{ actions: AgentAction[] }>(`/api/agents/activity${qs({ limit })}`).then(
+        (r) => r.actions,
+      ),
+    refetchInterval: POLL_MS,
+  });
+
+export const useIntegrations = () =>
+  useQuery({
+    queryKey: ["integrations"],
+    queryFn: () =>
+      api<{ integrations: Integrations }>("/api/integrations/status").then((r) => r.integrations),
+    staleTime: 60_000,
+  });
+
+// ---------------------------------------------------------------------------
+// Mutations. Each refreshes everything the agent might have touched.
+
+function useRefreshAll() {
+  const client = useQueryClient();
+  return () => {
+    for (const key of ["orders", "order", "approvals", "invoices", "invoice", "activity"]) {
+      void client.invalidateQueries({ queryKey: [key] });
+    }
+  };
+}
+
+function useAction<TInput, TResult>(fn: (input: TInput) => Promise<TResult>) {
+  const refresh = useRefreshAll();
+  return useMutation({ mutationFn: fn, onSettled: refresh });
+}
+
+export type Decision =
+  | { decision: "approve" | "skip" }
+  | {
+      decision: "edit";
+      edits: { lines: { poLineId: string; qty: number }[] } | { message: string };
+    };
+
+export const useDecide = () =>
+  useAction(({ id, ...input }: Decision & { id: string }) =>
+    api<{ approval: Approval; agent: string }>(`/api/approvals/${id}/decision`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  );
+
+export const useUndo = () =>
+  useAction((id: string) =>
+    api<{ approval: Approval }>(`/api/approvals/${id}/undo`, { method: "POST" }),
+  );
+
+export const useRunOrdering = () =>
+  useAction((outletId: string) =>
+    api<{ drafts: { poId: string; supplierName: string; total: number }[]; agent: string[] }>(
+      "/api/orders/draft",
+      {
+        method: "POST",
+        body: JSON.stringify({ outletId }),
+      },
+    ),
+  );
+
+export type SendResult = { sent: boolean; reason?: string; retryAt?: string };
+export const useSendOrder = () =>
+  useAction((id: string) => api<SendResult>(`/api/orders/${id}/send`, { method: "POST" }));
+
+export const useCheckIn = () =>
+  useAction(
+    ({
+      id,
+      ...input
+    }: {
+      id: string;
+      lines: { poLineId: string; qtyReceived: number }[];
+      checklist: { countedAgainstOrder: boolean; temperaturesOk: boolean };
+    }) =>
+      api<{ shortLines: { description: string; expected: number; received: number }[] }>(
+        `/api/orders/${id}/check-in`,
+        {
+          method: "POST",
+          body: JSON.stringify(input),
+        },
+      ),
+  );
+
+export const useSupplierReply = () =>
+  useAction((input: { supplierId: string; body: string }) =>
+    api<{ agent: string }>("/api/dev/supplier-reply", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  );
+
+export type UploadResult = {
+  invoice: { id: string };
+  extractor: string;
+  agent: string;
+  result: (MatchResult & { outcome?: string }) | { outcome: string } | null;
+};
+export const useUploadInvoice = () =>
+  useAction((input: { file?: File; text?: string; poId?: string }) => {
+    if (input.file) {
+      const form = new FormData();
+      form.set("file", input.file);
+      if (input.poId) form.set("poId", input.poId);
+      return api<UploadResult>("/api/invoices", { method: "POST", body: form });
+    }
+    return api<UploadResult>("/api/invoices", {
+      method: "POST",
+      body: JSON.stringify({ text: input.text, poId: input.poId }),
+    });
+  });
+
+export const useSendCredit = () =>
+  useAction((invoiceId: string) =>
+    api<SendResult>(`/api/invoices/${invoiceId}/credit-request`, { method: "POST" }),
+  );
