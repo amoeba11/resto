@@ -62,7 +62,7 @@ afterAll(async () => {
 
 describe("5.1 calculate need", () => {
   it("works out quantities from stock, forecast and par, rounded to cases", async () => {
-    const need = await calculateNeed(ctx, { outletId: "riverside" });
+    const need = await calculateNeed(ctx, { outletId: "roadhouse" });
     const milk = need.find((l) => l.itemId === "whole-milk")!;
     // Friday forecast 20.7 × 1.1 = 22.77 target; 8 on hand; same-day delivery → 14.77 → 15.
     expect(milk).toMatchObject({
@@ -77,22 +77,25 @@ describe("5.1 calculate need", () => {
     });
     const oat = need.find((l) => l.itemId === "oat-milk")!;
     expect(oat.qty % 6).toBe(0);
-    // Croissants are over par today but two days of use before Baker & Co. can deliver.
-    const croissants = need.find((l) => l.itemId === "croissants")!;
+    // Brioche buns are over par today but two days of use before Baker & Co. can deliver.
+    const croissants = need.find((l) => l.itemId === "brioche-buns")!;
     expect(croissants.explanation.usageBeforeDelivery).toBeGreaterThan(36);
   });
 });
 
 describe("5.2 draft and the limits check", () => {
   it("drafts one order per supplier", async () => {
-    drafts = await draftOrders(ctx, { outletId: "riverside" });
+    drafts = await draftOrders(ctx, { outletId: "roadhouse" });
     expect(drafts.map((d) => d.supplierId).sort()).toEqual([
       "baker-co",
       "bean-works",
       "coastal-dairy",
+      "freshfields",
       "good-eggs",
+      "northbank",
     ]);
     expect(draftFor("coastal-dairy").total).toBeLessThan(500);
+    expect(draftFor("northbank").total).toBeGreaterThan(500);
   });
 
   it("sends in-limit orders from approved suppliers and asks the owner about the rest", async () => {
@@ -109,13 +112,18 @@ describe("5.2 draft and the limits check", () => {
       "supplier_not_approved",
     ]);
 
+    expect((await reviewOrder(ctx, draftFor("freshfields").poId)).decision).toBe("auto");
+    const meat = await reviewOrder(ctx, draftFor("northbank").poId);
+    expect(meat.reasons.map((r) => r.code)).toEqual(["over_spend_cap"]);
+    expect(meat.reasons[0]!.message).toMatch(/over your \$500\.00 limit per order/);
+
     const pending = await listApprovals(ctx, { status: "pending" });
-    expect(pending).toHaveLength(2);
+    expect(pending).toHaveLength(3);
   });
 
   it("does not duplicate drafts on a second run", async () => {
-    const again = await draftOrders(ctx, { outletId: "riverside" });
-    // Coastal and Baker are approved (on order), Good Eggs and Bean Works are waiting on the owner.
+    const again = await draftOrders(ctx, { outletId: "roadhouse" });
+    // In-limit orders are approved (on order); the rest are waiting on the owner.
     expect(again).toEqual([]);
   });
 });
@@ -126,7 +134,7 @@ describe("Coastal Dairy: sent within limits, short and over-priced, credit reque
     const result = await sendOrder(ctx, poId, messenger);
     expect(result).toMatchObject({ sent: true, provider: "mock", reference: orderReference(poId) });
     const message = messenger.outbox.at(-1)!;
-    expect(message).toMatchObject({ to: "+14155550188", channel: "whatsapp" });
+    expect(message).toMatchObject({ to: "+17345550188", channel: "whatsapp" });
     expect(message.body).toContain("Hi Marco, this is Resto");
     expect(message.body).toContain("15 gal Whole milk, 1 gal");
     expect((await sendOrder(ctx, poId, messenger)).sent).toBe(false); // never twice
@@ -188,7 +196,7 @@ describe("Coastal Dairy: sent within limits, short and over-priced, credit reque
     const [milk] = await handle.db
       .select()
       .from(stockLevels)
-      .where(and(eq(stockLevels.outletId, "riverside"), eq(stockLevels.itemId, "whole-milk")));
+      .where(and(eq(stockLevels.outletId, "roadhouse"), eq(stockLevels.itemId, "whole-milk")));
     expect(milk!.onHand).toBe(8 + 13);
   });
 
@@ -250,7 +258,7 @@ describe("Coastal Dairy: sent within limits, short and over-priced, credit reque
     const { approvalId } = await draftCreditRequest(ctx, invoice!.id);
     expect((await draftCreditRequest(ctx, invoice!.id)).approvalId).toBe(approvalId);
 
-    // Ana manages Downtown; credit requests are owner-only anyway.
+    // Ana manages Deli; credit requests are owner-only anyway.
     await expect(
       decideApproval(ctx, { approvalId, decision: "approve", memberId: DEMO_MANAGER_ID }),
     ).rejects.toThrow(/can't decide/);
@@ -294,7 +302,7 @@ describe("Good Eggs: owner edits, undoes, approves; invoice matches and posts", 
     const [approval] = await listApprovals(ctx, {
       status: "pending",
       kind: "purchase_order",
-      outletId: "riverside",
+      outletId: "roadhouse",
     }).then((rows) => rows.filter((r) => r.subjectId === poId));
     const order = await getOrder(ctx, poId);
     const eggs = order.lines.find((l) => l.itemId === "eggs")!;

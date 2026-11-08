@@ -64,7 +64,7 @@ export function Sidebar({
           <span>R</span>
           <div>
             <strong>Resto</strong>
-            <small>Grove & Grain</small>
+            <small>Zingerman's</small>
           </div>
           <b>⌄</b>
         </button>
@@ -76,7 +76,7 @@ export function Sidebar({
             onChange={(e) => setSelectedOutlet(e.target.value)}
           >
             {(role === "ana"
-              ? outlets.filter((outlet) => outlet.id === "downtown")
+              ? outlets.filter((outlet) => outlet.id === "deli")
               : outlets
             ).map((outlet) => (
               <option key={outlet.id} value={outlet.id}>

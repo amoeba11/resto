@@ -9,7 +9,7 @@ import { serviceContext } from "@/server/context";
 import { route } from "@/server/http";
 
 /**
- * GET /api/approvals?status=pending&agent=ordering&outlet=riverside&kind=purchase_order&minValue=100
+ * GET /api/approvals?status=pending&agent=ordering&outlet=roadhouse&kind=purchase_order&minValue=100
  * History: ?status=approved,edited,skipped&since=2026-03-14T00:00:00Z
  */
 export const GET = route(async (request: Request) => {

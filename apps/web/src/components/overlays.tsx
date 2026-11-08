@@ -43,8 +43,8 @@ export function SidePanel({
                 Value
                 <select>
                   <option>All outlets</option>
-                  <option>Downtown</option>
-                  <option>Riverside</option>
+                  <option>Deli</option>
+                  <option>Roadhouse</option>
                 </select>
               </label>
             </>

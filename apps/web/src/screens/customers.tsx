@@ -472,7 +472,7 @@ export function CampaignPage({
           <h2>Message preview</h2>
           <div className="chat-preview">
             Your usual matcha, a little better. Enjoy a free oat milk upgrade
-            this weekend at Grove & Grain.
+            this weekend at Zingerman's.
           </div>
           <div className="campaign-forecast">
             <div>

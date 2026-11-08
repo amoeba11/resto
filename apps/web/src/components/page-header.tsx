@@ -36,7 +36,7 @@ export function PageHeader({
               window.dispatchEvent(new CustomEvent("nav", { detail: "home" }))
             }
           >
-            Grove & Grain
+            Zingerman's
           </button>
           {crumbs.map((crumb, index) => (
             <span key={`${crumb}-${index}`}>

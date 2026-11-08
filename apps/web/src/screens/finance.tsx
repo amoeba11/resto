@@ -38,7 +38,7 @@ export function PnlPage({
       <PageHeader
         icon="$"
         title="P&L"
-        subtitle="A clear view of margin across Grove & Grain."
+        subtitle="A clear view of margin across Zingerman's."
         crumbs={["Finance", "P&L"]}
       >
         <button
@@ -99,7 +99,7 @@ export function PnlPage({
       </div>
       <AgentCallout>
         Revenue grew 8.4%, led by weekend brunch. Labor grew faster than sales
-        at Riverside, but matched delivery invoices moved food cost to{" "}
+        at Roadhouse, but matched delivery invoices moved food cost to{" "}
         {foodCost.toFixed(1)}% and kept net margin above last month.
       </AgentCallout>
       <section className="pnl-grid">

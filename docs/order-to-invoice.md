@@ -46,7 +46,7 @@ Inngest, or use the "send now" endpoints once the window has passed.
 ## API
 
 Calls act as the demo owner (Daniel). Send `x-resto-member: ana` (or a `resto_member=ana`
-cookie) to act as Ana, the Downtown outlet manager.
+cookie) to act as Ana, the Deli outlet manager.
 
 | Method       | Path                                                                          | Does                                                                                 |
 | ------------ | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |

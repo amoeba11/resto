@@ -17,7 +17,7 @@ export function EmptyPage({
       <PageHeader
         icon={page.icon}
         title={page.title}
-        subtitle={`${page.title} for Grove & Grain.`}
+        subtitle={`${page.title} for Zingerman's.`}
         crumbs={[page.section, page.title].filter(Boolean)}
       >
         <button

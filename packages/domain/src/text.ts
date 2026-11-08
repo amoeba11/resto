@@ -71,7 +71,8 @@ export function bestMatch<T>(
   return best;
 }
 
-export const usd = (n: number) => `$${(Math.round(n * 100) / 100).toFixed(2)}`;
+export const usd = (n: number) =>
+  `$${(Math.round(n * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 export const round3 = (n: number) => Math.round(n * 1000) / 1000;
 

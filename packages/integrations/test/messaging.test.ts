@@ -19,7 +19,7 @@ describe("TwilioMessenger", () => {
       fetchImpl as unknown as typeof fetch,
     );
     const sent = await messenger.send({
-      to: "+14155550188",
+      to: "+17345550188",
       channel: "whatsapp",
       body: "Hi Marco",
     });
@@ -28,7 +28,7 @@ describe("TwilioMessenger", () => {
     expect(url).toBe("https://api.twilio.com/2010-04-01/Accounts/AC1/Messages.json");
     const body = new URLSearchParams(String(init!.body));
     expect(body.get("From")).toBe("whatsapp:+14155238886");
-    expect(body.get("To")).toBe("whatsapp:+14155550188");
+    expect(body.get("To")).toBe("whatsapp:+17345550188");
     expect(body.get("Body")).toBe("Hi Marco");
     expect((init!.headers as Record<string, string>).Authorization).toBe(
       `Basic ${Buffer.from("AC1:secret").toString("base64")}`,
@@ -51,7 +51,7 @@ describe("TwilioMessenger", () => {
 });
 
 describe("Twilio webhooks", () => {
-  const params = { Body: "Confirmed", From: "whatsapp:+14155550188", MessageSid: "SM9" };
+  const params = { Body: "Confirmed", From: "whatsapp:+17345550188", MessageSid: "SM9" };
   const url = "https://resto.example.com/api/webhooks/twilio";
 
   it("accepts a correctly signed request and rejects a tampered one", () => {
@@ -65,7 +65,7 @@ describe("Twilio webhooks", () => {
 
   it("reads the sender, channel and text", () => {
     expect(readTwilioInbound(params)).toEqual({
-      from: "+14155550188",
+      from: "+17345550188",
       channel: "whatsapp",
       body: "Confirmed",
       externalId: "SM9",

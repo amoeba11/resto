@@ -38,7 +38,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [setPalette]);
 
   useEffect(() => {
-    if (role === "ana" || role === "leila") setSelectedOutlet("downtown");
+    if (role === "ana" || role === "leila") setSelectedOutlet("deli");
     if (
       role === "ana" &&
       !anaRoutes.some((allowed) =>
@@ -52,7 +52,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="app-shell">
       <header className="mobile-appbar">
         <button onClick={() => setMobileMenu(true)}>☰</button>
-        <strong>Grove & Grain</strong>
+        <strong>Zingerman's</strong>
         <button onClick={() => s.setPanel({ type: "edit", title: "Page options" })}>⋯</button>
       </header>
       <Sidebar

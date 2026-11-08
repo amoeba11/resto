@@ -17,7 +17,7 @@ import {
 export const inngest = new Inngest({ id: "resto" });
 
 /** 5:00 in the morning, before the first deliveries and prep. */
-export const DAILY_ORDERING_CRON = "TZ=America/Los_Angeles 0 5 * * *";
+export const DAILY_ORDERING_CRON = "TZ=America/Detroit 0 5 * * *";
 
 export function createOrderingFunctions(deps: AgentDeps) {
   const asStep = (step: unknown) => step as Step;

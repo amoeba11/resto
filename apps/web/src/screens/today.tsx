@@ -60,14 +60,14 @@ export function Home({
           [
             "Outlets",
             outlets.find((outlet) => outlet.id === selectedOutlet)?.name ||
-              (role.id === "leila" ? "Downtown" : "All outlets"),
+              (role.id === "leila" ? "Deli" : "All outlets"),
           ],
           ["Needs you", <Tag tone="red">{approvals.length} approvals</Tag>],
         ]}
       />
       <AgentCallout>
-        Downtown is set for a busier lunch. I raised its produce draft by 8%.
-        Riverside’s avocado price jumped, so I found an approved backup. Waste
+        Deli is set for a busier lunch. I raised its produce draft by 8%.
+        Roadhouse’s avocado price jumped, so I found an approved backup. Waste
         is down at three outlets.
       </AgentCallout>
       <div className="stats">
@@ -92,10 +92,10 @@ export function Home({
       <Toggle label="Done for you" count={6}>
         <ul className="done-list">
           <li>Confirmed Baker & Co. delivery</li>
-          <li>Lowered Midtown salmon par by 4</li>
+          <li>Lowered Deli salmon par by 4</li>
           <li>Sent supplier follow-up to FreshFields</li>
-          <li>Checked Airport invoice totals</li>
-          <li>Updated Riverside Friday forecast</li>
+          <li>Checked Roadhouse invoice totals</li>
+          <li>Updated Roadhouse Friday forecast</li>
           <li>Closed completed matcha campaign</li>
         </ul>
       </Toggle>

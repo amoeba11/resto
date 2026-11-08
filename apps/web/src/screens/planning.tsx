@@ -25,11 +25,11 @@ export function InsightsPage({
   const [filter, setFilter] = useState("All")
   const [dismissed, setDismissed] = useState<string[]>([])
   const insightOutlets: Record<string, string> = {
-    i1: "downtown",
-    i2: "downtown",
-    i3: "midtown",
-    i4: "riverside",
-    i5: "riverside",
+    i1: "deli",
+    i2: "deli",
+    i3: "deli",
+    i4: "roadhouse",
+    i5: "roadhouse",
   }
   const shown = insightFeed.filter(
     (item) =>
@@ -139,10 +139,8 @@ export function WhatIfPage({
   useEffect(() => {
     const outletCovers: Record<string, number> = {
       all: 820,
-      downtown: 260,
-      riverside: 210,
-      midtown: 195,
-      airport: 155,
+      deli: 455,
+      roadhouse: 365,
     }
     setCovers(outletCovers[selectedOutlet] || 820)
   }, [selectedOutlet])
@@ -403,11 +401,11 @@ export function MenuPage({
   selectedOutlet: string
 }) {
   const dishOutlets: Record<string, string> = {
-    "avocado-toast": "downtown",
+    "avocado-toast": "deli",
     "matcha-latte": "all",
-    "salmon-bowl": "riverside",
-    granola: "airport",
-    "almond-croissant": "midtown",
+    "salmon-bowl": "roadhouse",
+    granola: "roadhouse",
+    "almond-croissant": "deli",
   }
   const visibleDishes = dishes.filter(
     (dish) =>
@@ -609,7 +607,7 @@ export function PrepPage({
 }) {
   const [date, setDate] = useState("2026-03-14")
   const [outlet, setOutlet] = useState(
-    selectedOutlet === "all" ? "downtown" : selectedOutlet,
+    selectedOutlet === "all" ? "deli" : selectedOutlet,
   )
   const [done, setDone] = useState<string[]>([])
   const progress = Math.round((done.length / prepItems.length) * 100)

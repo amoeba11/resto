@@ -76,7 +76,8 @@ export type OrderForCheck = {
 };
 
 const cents = (n: number) => Math.round(n * 100) / 100;
-const usd = (n: number) => `$${cents(n).toFixed(2)}`;
+const usd = (n: number) =>
+  `$${cents(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export function priceRisePct(previous: number, current: number): number {
   if (previous <= 0) return 0;
