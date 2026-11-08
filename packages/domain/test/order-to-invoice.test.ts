@@ -391,6 +391,20 @@ describe("hard limits at send time", () => {
     expect(result.sent === false && result.approvalId).toBeTruthy();
   });
 
+  it("reports why a draft isn't going out: waiting on the owner, or skipped", async () => {
+    const poId = draftFor("bean-works").poId;
+    expect(await sendOrder(ctx, poId, messenger)).toMatchObject({
+      sent: false,
+      reason: "awaiting_approval",
+    });
+    const [beans] = (
+      await listApprovals(ctx, { status: "pending", kind: "purchase_order" })
+    ).filter((a) => a.subjectId === poId);
+    await decideApproval(ctx, { approvalId: beans!.id, decision: "skip", memberId: DEMO_OWNER_ID });
+    expect(await sendOrder(ctx, poId, messenger)).toMatchObject({ sent: false, reason: "skipped" });
+    await undoApproval(ctx, { approvalId: beans!.id, memberId: DEMO_OWNER_ID });
+  });
+
   it("only lets managers approve orders for their own outlet", async () => {
     const [beans] = (
       await listApprovals(ctx, { status: "pending", kind: "purchase_order" })

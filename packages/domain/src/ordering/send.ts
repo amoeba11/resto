@@ -79,10 +79,17 @@ export async function sendOrder(
   if (["sent", "confirmed", "out_for_delivery", "delivered", "checked"].includes(order.status)) {
     return { sent: false, reason: "already_sent" };
   }
-  if (order.status !== "approved") return { sent: false, reason: "not_approved" };
-
   const subject = { type: "purchase_order", id: poId };
   const approval = await latestApprovalFor(db, orgId, subject, "purchase_order");
+  if (order.status !== "approved") {
+    // Still a draft: say why, so the workflow knows whether to keep waiting or stop.
+    if (approval?.status === "skipped")
+      return { sent: false, reason: "skipped", approvalId: approval.id };
+    if (approval?.status === "pending")
+      return { sent: false, reason: "awaiting_approval", approvalId: approval.id };
+    return { sent: false, reason: "not_approved" };
+  }
+
   const decided = approval && approval.status !== "pending" ? approval : null;
 
   if (!decided) {
