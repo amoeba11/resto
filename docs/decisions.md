@@ -84,3 +84,17 @@ Newest first.
 - **Food-cost drift is measured from the latest supplier price rise**, not from a flat unit cost,
   so the cod increase shows up. The threshold is 0.05 percentage points because one ingredient is
   a small share of the check.
+
+## 11 Nov 2026 — Promotions agent
+
+- **Customers are synthesized from real sale dates.** Each regular is tied to a dish that actually
+  sold. Visit counts follow that dish's days. Last-visit is then set so the demo includes both a
+  weekly buyer (excluded) and someone who has not been in for 12 days.
+
+- **Nothing sends without approval.** Drafting creates a campaign and an approval. Send uses the
+  same undo window as orders, then the existing messenger (mock unless Twilio is configured).
+  Opt-in, the weekly message cap, quiet hours (9pm–9am Detroit), and weekly buyers are enforced
+  in `screenRecipient`, not in the prompt.
+
+- **The promotions limit row is enabled**, with one message per guest per week. It had been off
+  while the agent did not exist.

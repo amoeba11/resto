@@ -55,6 +55,12 @@ Strawberries have no recipe, so their forecast is 0.
 without Inngest. Take action adds a draft line, lowers a par, asks approval for a transfer, or
 hands a special to Promotions.
 
+## Promotions
+
+`POST /api/campaigns/run` drafts campaigns from expiring and waste insights. Approve one, then
+`POST /api/campaigns/:id/send`. Without Twilio the messages stay in the mock outbox. Opt-in,
+the weekly cap, quiet hours and weekly buyers are enforced in code.
+
 ## Not yet
 
-- Customers, campaigns and the Promotions agent.
+- Suppliers page, agent limit editing, P&L, What-if and prep sheets.

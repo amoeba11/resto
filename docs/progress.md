@@ -10,7 +10,7 @@ next one starts. Demo path: `pnpm db:seed` with an empty `.env`.
 - [x] **2. Spreadsheet integration** — branch `feat/spreadsheets`
 - [x] **3. Forecast baseline** — branch `feat/forecast-baseline`
 - [x] **4. Insights & Planning agent** — branch `feat/insights-agent`
-- [ ] **5. Promotions agent** — branch `feat/promotions-agent`
+- [x] **5. Promotions agent** — branch `feat/promotions-agent`
 - [ ] **6. Remaining spec items** (suppliers page, agent limits editing, P&L, What-if, prep sheets)
 
 ## 1. Inventory data foundation
@@ -87,3 +87,23 @@ Mocked:
 - Promotions does not draft the special yet. The handoff is an agent-action record.
 
 Next: Promotions agent (milestone 5).
+
+## 5. Promotions agent
+
+Done:
+
+- Customers, taste profiles, per-channel consent, campaigns and campaign sends. Eight regulars are
+  seeded from dishes that actually sold at the Deli and Roadhouse.
+- Run now (Inngest at 6:00 America/Detroit, or inline) drafts a campaign from expiring and waste
+  insights. The message is a fixed template when Claude is unset.
+- Guardrails: opt-in for the channel, one message a week, quiet hours 9pm–9am Detroit, weekly
+  buyers excluded. Send waits for an approval and the undo window, then uses the mock messenger
+  unless Twilio is configured.
+- Regulars and Campaigns read the API. On Campaigns, Run now drafts; opening an approved campaign
+  sends it.
+
+Mocked:
+
+- Claude wording. Twilio. No holdout results yet.
+
+Next: remaining spec pages if time (milestone 6).
