@@ -7,7 +7,7 @@ next one starts. Demo path: `pnpm db:seed` with an empty `.env`.
 ## Milestones
 
 - [x] **1. Inventory data foundation** — branch `feat/inventory-data`
-- [ ] **2. Spreadsheet integration** — branch `feat/spreadsheets`
+- [x] **2. Spreadsheet integration** — branch `feat/spreadsheets`
 - [ ] **3. Forecast baseline** — branch `feat/forecast-baseline`
 - [ ] **4. Insights & Planning agent** — branch `feat/insights-agent`
 - [ ] **5. Promotions agent** — branch `feat/promotions-agent`
@@ -34,4 +34,22 @@ Mocked / not wired yet:
 - No pending transfer approval. The two seeded transfers are already completed.
 - Strawberries are not sold on the menu; the low forecast is seeded directly.
 
-Next: spreadsheet import and export (milestone 2).
+## 2. Spreadsheet integration
+
+Done:
+
+- Import inventory, stock counts and sales from CSV or XLSX. The flow is read columns, confirm
+  the mapping, preview errors per row, then commit the valid rows. Templates download from
+  `/api/imports/templates/:kind`.
+- Export inventory, counts and waste to CSV or XLSX. Insights export is the header row only
+  until the Insights agent writes findings.
+- Google Sheets sync on the Integrations page. Mock when `GOOGLE_SHEETS_SPREADSHEET_ID` is unset
+  (the demo). Live when that id and an access or refresh token are set. Gmail's scopes are unchanged.
+- Inventory page has Import / export. The item table on that page is still the prototype fixture.
+
+Mocked:
+
+- Sheets does not call Google with an empty `.env`.
+- Imported rows are in the database. The Inventory table does not show them yet.
+
+Next: moving-average forecast baseline (milestone 3).

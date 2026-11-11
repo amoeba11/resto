@@ -27,9 +27,24 @@ transfers are in `transfers` (cabbage Deli → Roadhouse, cheddar Roadhouse → 
 
 Sales are four checks per outlet per day (a service period each), not one row per guest.
 
+## Import and export
+
+On Inventory, open **Import / export**.
+
+1. Download a template (or export what's already there).
+2. Upload CSV or XLSX, check the column mapping, preview. Bad rows are listed with a row number.
+3. Commit writes the valid rows. Doing it again updates those rows.
+
+Downloads:
+
+| What | URL |
+|---|---|
+| Template | `GET /api/imports/templates/inventory?format=csv` (also `counts`, `sales`; `format=xlsx`) |
+| Export | `GET /api/exports/inventory?format=csv` (also `counts`, `waste`, `insights`) |
+| Sheets | `POST /api/integrations/sheets` `{ "kind": "inventory" }` — mock unless configured |
+
 ## Not yet
 
-- Import and export of spreadsheets.
 - Replacing seeded forecasts with a moving average of sales × recipes.
 - The Insights agent, its daily run, and wiring Count, Inventory, Waste Radar, Insights and Home.
 - Customers, campaigns and the Promotions agent.

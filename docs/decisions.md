@@ -38,3 +38,19 @@ Newest first.
 
 - **Forecasts are still the seeded rows.** The ordering agent keeps reading `forecasts`.
   Replacing them with a moving average of sales × recipes is the next milestone, not this one.
+
+## 11 Nov 2026 — Spreadsheets
+
+- **Import is map, preview, then commit.** The file is parsed on the server. The owner maps
+  columns (a guess is filled in), sees errors per row, and commit writes only the valid rows.
+  Uploading the same inventory or count file again updates those rows instead of duplicating them.
+  A new inventory item needs a unit. Counts must name an item already in the catalog. A sales row
+  for an unknown dish creates the dish without a recipe.
+
+- **Insights export is headers only for now.** There is no `insights` table until the Insights
+  agent. The download is the column row the agent will fill.
+
+- **Google Sheets is mock unless both a spreadsheet and a token are set.** `GOOGLE_SHEETS_SPREADSHEET_ID`
+  plus `GOOGLE_SHEETS_ACCESS_TOKEN`, or a refresh token with the same Google client as Gmail.
+  Gmail's OAuth scopes are unchanged, so connecting Gmail does not by itself grant Sheets.
+  With an empty `.env`, sync returns the row count and does not call Google.
