@@ -54,3 +54,18 @@ Newest first.
   plus `GOOGLE_SHEETS_ACCESS_TOKEN`, or a refresh token with the same Google client as Gmail.
   Gmail's OAuth scopes are unchanged, so connecting Gmail does not by itself grant Sheets.
   With an empty `.env`, sync returns the row count and does not call Google.
+
+## 11 Nov 2026 — Forecast baseline
+
+- **The baseline is a weekday moving average in TypeScript, not the Python service.** For each
+  dish, average portions sold on that day of week across the sales history, then multiply by the
+  recipe. Rows are written to `forecasts` with source `baseline`. The ordering agent still only
+  reads that table.
+
+- **The baseline lives in `packages/db` and is re-exported from domain.** The seed has to run
+  it. A dependency from db back to domain loaded the spreadsheet parser into the db tests and
+  the worker was killed. The ordering agent still only reads `forecasts`.
+
+- **No recipe usage means a forecast of 0.** Roadhouse strawberries are the example. Par still
+  drives an order for items that have a supplier. The eight-week pastrami rise is averaged into
+  the weekday figure; the trend itself stays in the sales history for the Insights agent.

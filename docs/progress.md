@@ -8,7 +8,7 @@ next one starts. Demo path: `pnpm db:seed` with an empty `.env`.
 
 - [x] **1. Inventory data foundation** — branch `feat/inventory-data`
 - [x] **2. Spreadsheet integration** — branch `feat/spreadsheets`
-- [ ] **3. Forecast baseline** — branch `feat/forecast-baseline`
+- [x] **3. Forecast baseline** — branch `feat/forecast-baseline`
 - [ ] **4. Insights & Planning agent** — branch `feat/insights-agent`
 - [ ] **5. Promotions agent** — branch `feat/promotions-agent`
 - [ ] **6. Remaining spec items** (suppliers page, agent limits editing, P&L, What-if, prep sheets)
@@ -53,3 +53,20 @@ Mocked:
 - Imported rows are in the database. The Inventory table does not show them yet.
 
 Next: moving-average forecast baseline (milestone 3).
+
+## 3. Forecast baseline
+
+Done:
+
+- `rebuildForecasts` averages sales by outlet, dish and weekday, multiplies by the recipe, and
+  replaces the `forecasts` rows (source `baseline`). The function lives in `packages/db` so the
+  seed can run it, and domain re-exports it. The ordering agent still only reads that table.
+- Seed calls it. Items with no recipe usage, including the expiring strawberries, are forecast at 0.
+- Friday Roadhouse milk now orders 12 gal to fill par, because the recipe-based average is under
+  the par of 20. Northbank is still over the $500 cap.
+
+Mocked:
+
+- The Python forecast service is unused.
+
+Next: Insights & Planning agent (milestone 4).

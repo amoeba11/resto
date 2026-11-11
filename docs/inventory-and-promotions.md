@@ -43,8 +43,13 @@ Downloads:
 | Export | `GET /api/exports/inventory?format=csv` (also `counts`, `waste`, `insights`) |
 | Sheets | `POST /api/integrations/sheets` `{ "kind": "inventory" }` — mock unless configured |
 
+## Forecast
+
+`rebuildForecasts` (in `packages/db`, re-exported from domain) replaces `forecasts` from sales × recipes: average portions of each dish by
+weekday, then the recipe quantities. Source is `baseline`. The ordering agent only reads the table.
+Strawberries have no recipe, so their forecast is 0.
+
 ## Not yet
 
-- Replacing seeded forecasts with a moving average of sales × recipes.
 - The Insights agent, its daily run, and wiring Count, Inventory, Waste Radar, Insights and Home.
 - Customers, campaigns and the Promotions agent.

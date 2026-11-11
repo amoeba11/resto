@@ -121,6 +121,7 @@ Each integration switches on when its keys are set (see `.env.example`):
 - Voice calls to suppliers (the spec's open question; this starts with WhatsApp and email).
 - Outlook / Microsoft 365 mailboxes (Gmail only), and WhatsApp template messages for writing to
   suppliers outside WhatsApp's 24-hour window.
-- The forecast service: 5.1 reads the `forecasts` table, which the seed fills for now.
-  Eight weeks of POS sales and recipes are in the database for the moving-average baseline
-  (see `docs/inventory-and-promotions.md`). That baseline does not replace these rows yet.
+- The forecast service: 5.1 reads the `forecasts` table. The seed fills it with a moving
+  average of the last eight weeks of sales, by outlet, ingredient and day of week, using recipes.
+  The Python service is not wired in. An item with no recipe usage is forecast as 0, so par still
+  sets the order.

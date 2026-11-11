@@ -252,7 +252,7 @@ The fixture shapes are display-ready (for example `value: "$640"`, status `"Out 
 | API route handlers and webhooks | Ordering, approvals, invoices, suppliers, Gmail. Inventory and promotions routes not started |
 | Approvals, guardrails, audit log | Done for the ordering path (spend cap, approved suppliers, price rise, undo window) |
 | Agents (Inngest workflows + Claude) | Ordering agent done, with an inline fallback when Inngest is not running. Insights and Promotions not started |
-| Forecast service | Dependencies only. 5.1 reads the seeded `forecasts` table |
+| Forecast service | The ordering agent reads `forecasts`, now filled by a TypeScript weekday moving average of sales × recipes. The Python service is still dependencies only |
 | Integrations (Square, Twilio/WhatsApp, QuickBooks) | Gmail and Twilio when configured, mock otherwise. Accounting posts to a mock ledger. CSV and XLSX import/export work with no keys. Google Sheets sync is mock unless a spreadsheet id and token are set |
 
 Parts of the front end are visual stand-ins that need real implementations, not just data: there is no login page; the camera count viewfinder, voice count and call recording are simulated; charts are static SVG drawn from fixture arrays; the side panel's Filter, Sort, New and Edit forms are generic placeholders; Ask Resto only shows a toast; and there is no PWA manifest or offline support yet.
