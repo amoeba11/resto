@@ -1,10 +1,13 @@
 /**
  * Resto database schema (Drizzle, Postgres).
  *
- * Tables follow the data stores in the product spec (section 3, level 1). This first cut
- * covers what the order-to-invoice path (process 5.0) reads and writes:
- *   D1 forecasts · D2 items and stock · D3 suppliers and orders · D7 invoices and matches
+ * Tables follow the data stores in the product spec (section 3, level 1):
+ *   D1 sales and forecasts · D2 inventory, counts, waste and transfers
+ *   D3 suppliers and orders · D4 recipes and menu · D7 invoices and matches
  *   D8 agent limits, agent actions, approvals and the audit log.
+ *
+ * Par lives on stock_levels (one current par per outlet and item). The ordering agent
+ * already reads it there, so there is no separate par_levels table.
  *
  * Every row carries org_id so row-level security can scope queries per organisation
  * (and per outlet for outlet managers) once Supabase Auth is wired in.
@@ -31,9 +34,13 @@ import type {
   InvoiceSource,
   InvoiceStatus,
   OrderStatus,
+  PosChannel,
+  PosSource,
   Role,
   StorageArea,
   SupplierChannel,
+  TransferStatus,
+  WasteReason,
 } from "@resto/shared";
 import { newId } from "./ids";
 
@@ -177,6 +184,10 @@ export const items = pgTable(
     name: text("name").notNull(),
     category: text("category").notNull(),
     unit: text("unit").notNull(),
+    /** Days the item keeps once received. Null for goods that don't spoil on a shelf-life clock. */
+    shelfLifeDays: integer("shelf_life_days"),
+    /** Latest unit cost for waste and "at risk" dollars. Ordering still prices from supplier_items. */
+    unitCost: money("unit_cost"),
     createdAt: createdAt(),
   },
   (t) => [index("items_org_idx").on(t.orgId)],
@@ -196,6 +207,8 @@ export const stockLevels = pgTable(
       .references(() => items.id),
     par: qty("par").notNull().default(0),
     onHand: qty("on_hand").notNull().default(0),
+    /** Next date the on-hand lot should be used by. Null when nothing is dated. */
+    expiresOn: date("expires_on", { mode: "string" }),
     lastCountedAt: ts("last_counted_at"),
     updatedAt: updatedAt(),
   },
@@ -214,12 +227,64 @@ export const stockCounts = pgTable(
       .notNull()
       .references(() => items.id),
     qty: qty("qty").notNull(),
+    /** Book quantity at count time. Variance is qty minus this. Null on older counts that didn't record it. */
+    expectedQty: qty("expected_qty"),
     method: text("method").$type<CountMethod>().notNull().default("manual"),
     storageArea: text("storage_area").$type<StorageArea>(),
     countedBy: text("counted_by"),
     countedAt: ts("counted_at").notNull().defaultNow(),
   },
   (t) => [index("stock_counts_outlet_item_idx").on(t.outletId, t.itemId, t.countedAt)],
+);
+
+/** Food thrown out, with a reason and the cost at the time so waste reports don't move when prices do. */
+export const wasteLogs = pgTable(
+  "waste_logs",
+  {
+    id: id("wst"),
+    orgId: orgId(),
+    outletId: text("outlet_id")
+      .notNull()
+      .references(() => outlets.id, { onDelete: "cascade" }),
+    itemId: text("item_id")
+      .notNull()
+      .references(() => items.id),
+    qty: qty("qty").notNull(),
+    unit: text("unit").notNull(),
+    reason: text("reason").$type<WasteReason>().notNull(),
+    unitCost: money("unit_cost").notNull().default(0),
+    cost: money("cost").notNull().default(0),
+    note: text("note"),
+    loggedBy: text("logged_by"),
+    loggedAt: ts("logged_at").notNull().defaultNow(),
+  },
+  (t) => [index("waste_logs_outlet_logged_idx").on(t.outletId, t.loggedAt)],
+);
+
+/** Stock moved from one outlet to another. Cross-outlet moves wait for approval before they complete. */
+export const transfers = pgTable(
+  "transfers",
+  {
+    id: id("xfer"),
+    orgId: orgId(),
+    fromOutletId: text("from_outlet_id")
+      .notNull()
+      .references(() => outlets.id, { onDelete: "cascade" }),
+    toOutletId: text("to_outlet_id")
+      .notNull()
+      .references(() => outlets.id, { onDelete: "cascade" }),
+    itemId: text("item_id")
+      .notNull()
+      .references(() => items.id),
+    qty: qty("qty").notNull(),
+    unit: text("unit").notNull(),
+    status: text("status").$type<TransferStatus>().notNull().default("pending_approval"),
+    note: text("note"),
+    requestedBy: text("requested_by"),
+    createdAt: createdAt(),
+    completedAt: ts("completed_at"),
+  },
+  (t) => [index("transfers_org_status_idx").on(t.orgId, t.status)],
 );
 
 // ---------------------------------------------------------------------------
@@ -243,6 +308,97 @@ export const forecasts = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("forecasts_outlet_item_date_uq").on(t.outletId, t.itemId, t.date)],
+);
+
+// ---------------------------------------------------------------------------
+// D4 Recipes and menu (declared before POS lines, which point at dishes)
+
+export const menuItems = pgTable(
+  "menu_items",
+  {
+    id: id("menu"),
+    orgId: orgId(),
+    /** Null means the dish is on every outlet's menu. The demo menu is outlet-specific. */
+    outletId: text("outlet_id").references(() => outlets.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    category: text("category").notNull(),
+    price: money("price").notNull(),
+    active: boolean("active").notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [index("menu_items_org_idx").on(t.orgId)],
+);
+
+/** One recipe per menu item for the demo. yield is how many portions the lines produce. */
+export const recipes = pgTable(
+  "recipes",
+  {
+    id: id("rec"),
+    orgId: orgId(),
+    menuItemId: text("menu_item_id")
+      .notNull()
+      .references(() => menuItems.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    yieldQty: qty("yield_qty").notNull().default(1),
+    yieldUnit: text("yield_unit").notNull().default("portion"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("recipes_menu_item_uq").on(t.menuItemId)],
+);
+
+export const recipeLines = pgTable(
+  "recipe_lines",
+  {
+    id: id("recl"),
+    orgId: orgId(),
+    recipeId: text("recipe_id")
+      .notNull()
+      .references(() => recipes.id, { onDelete: "cascade" }),
+    itemId: text("item_id")
+      .notNull()
+      .references(() => items.id),
+    qty: qty("qty").notNull(),
+    unit: text("unit").notNull(),
+  },
+  (t) => [index("recipe_lines_recipe_idx").on(t.recipeId)],
+);
+
+/** A guest check. The demo seed writes one check per outlet per service period. */
+export const posOrders = pgTable(
+  "pos_orders",
+  {
+    id: id("chk"),
+    orgId: orgId(),
+    outletId: text("outlet_id")
+      .notNull()
+      .references(() => outlets.id, { onDelete: "cascade" }),
+    businessDate: date("business_date", { mode: "string" }).notNull(),
+    orderedAt: ts("ordered_at").notNull(),
+    channel: text("channel").$type<PosChannel>().notNull().default("dine_in"),
+    covers: integer("covers").notNull().default(1),
+    subtotal: money("subtotal").notNull().default(0),
+    source: text("source").$type<PosSource>().notNull().default("pos"),
+    externalId: text("external_id"),
+  },
+  (t) => [index("pos_orders_outlet_date_idx").on(t.outletId, t.businessDate)],
+);
+
+export const posOrderItems = pgTable(
+  "pos_order_items",
+  {
+    id: id("cli"),
+    orgId: orgId(),
+    posOrderId: text("pos_order_id")
+      .notNull()
+      .references(() => posOrders.id, { onDelete: "cascade" }),
+    menuItemId: text("menu_item_id")
+      .notNull()
+      .references(() => menuItems.id),
+    qty: qty("qty").notNull(),
+    unitPrice: money("unit_price").notNull(),
+    amount: money("amount").notNull(),
+  },
+  (t) => [index("pos_order_items_order_idx").on(t.posOrderId)],
 );
 
 // ---------------------------------------------------------------------------
@@ -292,6 +448,22 @@ export const supplierItems = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [uniqueIndex("supplier_items_supplier_item_uq").on(t.supplierId, t.itemId)],
+);
+
+/** Agreed unit price on a given day. The row on supplier_items is the price in force now. */
+export const supplierPriceHistory = pgTable(
+  "supplier_price_history",
+  {
+    id: id("sph"),
+    orgId: orgId(),
+    supplierItemId: text("supplier_item_id")
+      .notNull()
+      .references(() => supplierItems.id, { onDelete: "cascade" }),
+    unitPrice: money("unit_price").notNull(),
+    effectiveOn: date("effective_on", { mode: "string" }).notNull(),
+    note: text("note"),
+  },
+  (t) => [uniqueIndex("supplier_price_history_item_day_uq").on(t.supplierItemId, t.effectiveOn)],
 );
 
 export const purchaseOrders = pgTable(

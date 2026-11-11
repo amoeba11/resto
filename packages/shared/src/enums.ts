@@ -46,6 +46,7 @@ export const APPROVAL_KINDS = [
   "new_supplier",
   "price_change",
   "campaign",
+  "transfer",
 ] as const;
 export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
 
@@ -72,6 +73,17 @@ export type CountMethod = (typeof COUNT_METHODS)[number];
 
 export const WASTE_REASONS = ["spoiled", "overprepped", "dropped", "returned", "expired", "other"] as const;
 export type WasteReason = (typeof WASTE_REASONS)[number];
+
+/** A transfer between outlets waits for the owner, then completes or is cancelled. */
+export const TRANSFER_STATUSES = ["pending_approval", "completed", "cancelled"] as const;
+export type TransferStatus = (typeof TRANSFER_STATUSES)[number];
+
+export const POS_CHANNELS = ["dine_in", "takeout", "delivery"] as const;
+export type PosChannel = (typeof POS_CHANNELS)[number];
+
+/** Where a POS row came from. Imports land as "import"; the demo seed uses "seed". */
+export const POS_SOURCES = ["seed", "import", "pos"] as const;
+export type PosSource = (typeof POS_SOURCES)[number];
 
 export const SUPPLIER_CHANNELS = ["whatsapp", "sms", "email", "voice"] as const;
 export type SupplierChannel = (typeof SUPPLIER_CHANNELS)[number];

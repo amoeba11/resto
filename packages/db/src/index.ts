@@ -4,3 +4,4 @@ export { createDb, getDb, migrationsFolder, resolvePgliteDir, schema } from "./c
 export type { CreateDbOptions, Db, DbHandle, Schema, Tx } from "./client";
 export { newId } from "./ids";
 export { DEMO_MANAGER_ID, DEMO_ORG_ID, DEMO_OWNER_ID, seedDemo } from "./seed";
+export { DEMO_PATTERNS, HISTORY_DAYS } from "./seed-history";

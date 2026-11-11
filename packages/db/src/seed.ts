@@ -5,7 +5,10 @@
  * ingredients: deli meats, cheese and rye at the Deli; barbecue, fried chicken, fish, mac and
  * cheese and grits at the Roadhouse. Safe to run more than once.
  */
+import { sql } from "drizzle-orm";
 import type { Db } from "./client";
+import { DEMO_MANAGER_ID, DEMO_ORG_ID, DEMO_OWNER_ID } from "./demo";
+import { seedHistory } from "./seed-history";
 import {
   agentLimits,
   forecasts,
@@ -18,9 +21,7 @@ import {
   teamMembers,
 } from "./schema";
 
-export const DEMO_ORG_ID = "zingermans";
-export const DEMO_OWNER_ID = "mem_daniel";
-export const DEMO_MANAGER_ID = "mem_ana";
+export { DEMO_MANAGER_ID, DEMO_ORG_ID, DEMO_OWNER_ID };
 
 const OUTLETS = [
   { id: "deli", name: "Deli", address: "422 Detroit St" },
@@ -65,9 +66,40 @@ const ITEMS = [
   { id: "pickles", name: "Dill pickles", category: "Pantry", unit: "gal" },
   // Coffee
   { id: "coffee", name: "House coffee beans", category: "Coffee", unit: "lb" },
+  // No supplier. The ordering agent skips it; Insights uses it as the expiring overstock.
+  { id: "strawberries", name: "Strawberries", category: "Produce", unit: "qt" },
 ] as const;
 
 type ItemId = (typeof ITEMS)[number]["id"];
+
+/** Days the item keeps. Omitted for pantry goods that don't drive a use-by insight. */
+const SHELF_LIFE: Partial<Record<ItemId, number>> = {
+  "whole-milk": 10,
+  "oat-milk": 30,
+  cream: 7,
+  butter: 60,
+  buttermilk: 10,
+  swiss: 21,
+  cheddar: 21,
+  "cream-cheese": 21,
+  "corned-beef": 5,
+  pastrami: 5,
+  turkey: 4,
+  brisket: 4,
+  ribs: 4,
+  chicken: 2,
+  "ground-beef": 2,
+  cod: 2,
+  potatoes: 21,
+  onions: 21,
+  tomatoes: 5,
+  romaine: 4,
+  cabbage: 10,
+  rye: 2,
+  "brioche-buns": 2,
+  eggs: 21,
+  strawberries: 3,
+};
 
 const SUPPLIERS = [
   {
@@ -171,6 +203,12 @@ const SUPPLIER_ITEMS: [string, ItemId, number, number, number][] = [
   ["bean-works", "coffee", 18.5, 1, 1],
 ];
 
+function primaryUnitCost(itemId: ItemId): number | null {
+  if (itemId === "strawberries") return 4.5;
+  const offer = SUPPLIER_ITEMS.find((row) => row[1] === itemId && row[4] === 1);
+  return offer ? offer[2] : null;
+}
+
 /** [outlet, item, par, on hand, daily usage]. */
 const STOCK: [OutletId, ItemId, number, number, number][] = [
   // Roadhouse: barbecue, fried chicken, fish, burgers, mac and cheese, grits, coffee
@@ -264,8 +302,21 @@ export async function seedDemo(db: Db, options: { today?: Date } = {}): Promise<
 
     await tx
       .insert(items)
-      .values(ITEMS.map((i) => ({ ...i, orgId: DEMO_ORG_ID })))
-      .onConflictDoNothing();
+      .values(
+        ITEMS.map((i) => ({
+          ...i,
+          orgId: DEMO_ORG_ID,
+          shelfLifeDays: SHELF_LIFE[i.id] ?? null,
+          unitCost: primaryUnitCost(i.id),
+        })),
+      )
+      .onConflictDoUpdate({
+        target: items.id,
+        set: {
+          shelfLifeDays: sql`excluded.shelf_life_days`,
+          unitCost: sql`excluded.unit_cost`,
+        },
+      });
 
     await tx
       .insert(suppliers)
@@ -309,6 +360,38 @@ export async function seedDemo(db: Db, options: { today?: Date } = {}): Promise<
       )
       .onConflictDoNothing();
 
+    const strawberriesExpire = isoDate(addUtcDays(today, 2));
+    await tx
+      .insert(stockLevels)
+      .values({
+        id: "stk_roadhouse_strawberries",
+        orgId: DEMO_ORG_ID,
+        outletId: "roadhouse",
+        itemId: "strawberries",
+        par: 6,
+        onHand: 28,
+        expiresOn: strawberriesExpire,
+        lastCountedAt: today,
+      })
+      .onConflictDoUpdate({
+        target: stockLevels.id,
+        set: { expiresOn: sql`excluded.expires_on`, par: sql`excluded.par` },
+      });
+
+    const strawberryForecasts = Array.from({ length: FORECAST_DAYS }, (_, offset) => {
+      const day = new Date(today);
+      day.setUTCDate(day.getUTCDate() + offset);
+      return {
+        orgId: DEMO_ORG_ID,
+        outletId: "roadhouse" as const,
+        itemId: "strawberries",
+        date: isoDate(day),
+        qty: 1,
+        source: "seed" as const,
+      };
+    });
+    await tx.insert(forecasts).values(strawberryForecasts).onConflictDoNothing();
+
     const forecastRows = STOCK.flatMap(([outletId, itemId, , , daily]) =>
       Array.from({ length: FORECAST_DAYS }, (_, offset) => {
         const day = new Date(today);
@@ -349,5 +432,16 @@ export async function seedDemo(db: Db, options: { today?: Date } = {}): Promise<
         },
       ])
       .onConflictDoNothing();
+
+    await seedHistory(tx, today, [
+      ...STOCK.map(([outletId, itemId, , onHand]) => ({ outletId, itemId, onHand })),
+      { outletId: "roadhouse" as const, itemId: "strawberries" as const, onHand: 28 },
+    ]);
   });
+}
+
+function addUtcDays(d: Date, days: number): Date {
+  const next = new Date(d);
+  next.setUTCDate(next.getUTCDate() + days);
+  return next;
 }
