@@ -101,6 +101,22 @@ export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
 export const INVOICE_SOURCES = ["photo", "email", "pdf"] as const;
 export type InvoiceSource = (typeof INVOICE_SOURCES)[number];
 
+export const INSIGHT_KINDS = [
+  "low_stock",
+  "expiring",
+  "waste",
+  "count_variance",
+  "price_change",
+  "food_cost",
+] as const;
+export type InsightKind = (typeof INSIGHT_KINDS)[number];
+
+export const INSIGHT_ACTIONS = ["add_to_order", "lower_par", "transfer", "suggest_special"] as const;
+export type InsightAction = (typeof INSIGHT_ACTIONS)[number];
+
+export const INSIGHT_STATUSES = ["open", "dismissed", "acted"] as const;
+export type InsightStatus = (typeof INSIGHT_STATUSES)[number];
+
 export const AGENT_ACTION_STATUSES = ["done", "pending_approval", "failed"] as const;
 export type AgentActionStatus = (typeof AGENT_ACTION_STATUSES)[number];
 

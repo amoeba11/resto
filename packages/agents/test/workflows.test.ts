@@ -100,7 +100,7 @@ describe("order lifecycle", () => {
           {
             orgId: DEMO_ORG_ID,
             from: "whatsapp:+17345550188",
-            body: "Confirmed. We only have 13 whole milk today. Rest is all good. Driver arriving 10:45.",
+            body: "Confirmed. We only have 10 whole milk today. Rest is all good. Driver arriving 10:45.",
             channel: "whatsapp",
             provider: "mock",
           },
@@ -116,7 +116,7 @@ describe("order lifecycle", () => {
     const order = await getOrder(ctx, poId);
     expect(order.status).toBe("confirmed");
     expect(order.eta).toBe("10:45");
-    expect(order.lines.find((l) => l.itemId === "whole-milk")!.qtyConfirmed).toBe(13);
+    expect(order.lines.find((l) => l.itemId === "whole-milk")!.qtyConfirmed).toBe(10);
     expect(order.messages.map((m) => m.direction)).toEqual(["out", "in"]);
     expect(order.messages[1]!.parsed).toMatchObject({ status: "partially_confirmed" });
   });

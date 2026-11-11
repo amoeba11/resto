@@ -16,11 +16,21 @@ export function InsightsPage({
   showToast,
   openPanel,
   selectedOutlet,
+  feed,
+  onDismiss,
+  onAct,
+  onRun,
+  running,
 }: {
   navigate: (r: string) => void
   showToast: (t: string) => void
   openPanel: (p: Panel) => void
   selectedOutlet: string
+  feed?: { id: string; type: string; tone: string; headline: string; detail: string; chart: number[]; action: string; outletId: string | null }[]
+  onDismiss?: (id: string) => void
+  onAct?: (id: string) => void
+  onRun?: () => void
+  running?: boolean
 }) {
   const [filter, setFilter] = useState("All")
   const [dismissed, setDismissed] = useState<string[]>([])
@@ -31,11 +41,12 @@ export function InsightsPage({
     i4: "roadhouse",
     i5: "roadhouse",
   }
-  const shown = insightFeed.filter(
+  const source = feed ?? insightFeed.map((item) => ({ ...item, outletId: insightOutlets[item.id] ?? null }))
+  const shown = source.filter(
     (item) =>
       !dismissed.includes(item.id) &&
       (filter === "All" || item.type === filter) &&
-      (selectedOutlet === "all" || insightOutlets[item.id] === selectedOutlet),
+      (selectedOutlet === "all" || item.outletId === selectedOutlet || item.outletId == null),
   )
   return (
     <PageContainer>
@@ -46,11 +57,10 @@ export function InsightsPage({
         crumbs={["Insights & Planning", "Insights"]}
       >
         <button
-          onClick={() =>
-            openPanel({ type: "edit", title: "Insight preferences" })
-          }
+          onClick={() => onRun?.()}
+          disabled={!onRun || running}
         >
-          Preferences
+          {running ? "Running…" : "Run now"}
         </button>
         <button
           onClick={() => openPanel({ type: "edit", title: "Insight options" })}
@@ -81,12 +91,13 @@ export function InsightsPage({
               <h2>{item.headline}</h2>
               <p>{item.detail}</p>
               <div className="insight-actions">
-                <AppButton primary onClick={() => navigate(item.action)}>
+                <AppButton primary onClick={() => (onAct ? onAct(item.id) : navigate(item.action))}>
                   Take action
                 </AppButton>
                 <button
                   onClick={() => {
                     setDismissed([...dismissed, item.id])
+                    onDismiss?.(item.id)
                     showToast("Insight dismissed")
                   }}
                 >

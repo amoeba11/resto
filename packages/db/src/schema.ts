@@ -39,6 +39,9 @@ import type {
   Role,
   StorageArea,
   SupplierChannel,
+  InsightAction,
+  InsightKind,
+  InsightStatus,
   TransferStatus,
   WasteReason,
 } from "@resto/shared";
@@ -753,6 +756,32 @@ export const approvals = pgTable(
     index("approvals_org_status_idx").on(t.orgId, t.status),
     index("approvals_subject_idx").on(t.subjectType, t.subjectId),
   ],
+);
+
+/** A finding from the Insights agent. Numbers are computed in code; the prose may be rewritten by Claude. */
+export const insights = pgTable(
+  "insights",
+  {
+    id: id("ins"),
+    orgId: orgId(),
+    outletId: text("outlet_id").references(() => outlets.id, { onDelete: "cascade" }),
+    itemId: text("item_id").references(() => items.id, { onDelete: "set null" }),
+    kind: text("kind").$type<InsightKind>().notNull(),
+    /** Chip on the Insights page: Sales, Food cost, Suppliers, Waste. */
+    typeLabel: text("type_label").notNull(),
+    headline: text("headline").notNull(),
+    detail: text("detail").notNull(),
+    evidence: jsonb("evidence").$type<Record<string, unknown>>().notNull().default({}),
+    /** Dollars at risk, or the weekly cost of the finding. Always from the detector, never the model. */
+    impact: money("impact").notNull().default(0),
+    action: text("action").$type<InsightAction>().notNull(),
+    actionLabel: text("action_label").notNull(),
+    chart: jsonb("chart").$type<number[]>().notNull().default([]),
+    status: text("status").$type<InsightStatus>().notNull().default("open"),
+    rank: integer("rank").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index("insights_org_status_idx").on(t.orgId, t.status, t.rank)],
 );
 
 /** Append-only. A trigger in the migration rejects UPDATE and DELETE. */

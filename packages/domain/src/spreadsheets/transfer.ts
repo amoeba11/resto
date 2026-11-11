@@ -5,6 +5,7 @@
  */
 import {
   items,
+  insights,
   menuItems,
   newId,
   outlets,
@@ -625,7 +626,28 @@ export async function exportDataset(
 
 export async function exportRows(ctx: ServiceContext, kind: ExportKind): Promise<string[][]> {
   const { db, orgId } = ctx;
-  if (kind === "insights") return [];
+  if (kind === "insights") {
+    const rows = await db
+      .select({
+        kind: insights.kind,
+        headline: insights.headline,
+        outletId: insights.outletId,
+        impact: insights.impact,
+        detail: insights.detail,
+        createdAt: insights.createdAt,
+      })
+      .from(insights)
+      .where(eq(insights.orgId, orgId))
+      .orderBy(asc(insights.rank));
+    return rows.map((row) => [
+      row.kind,
+      row.headline,
+      row.outletId ?? "",
+      textCell(row.impact),
+      row.detail,
+      textCell(row.createdAt),
+    ]);
+  }
   if (kind === "inventory") {
     const rows = await db
       .select({

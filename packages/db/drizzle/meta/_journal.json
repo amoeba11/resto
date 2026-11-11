@@ -29,6 +29,13 @@
       "when": 1794382237918,
       "tag": "0003_inventory_sales_recipes",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794384390601,
+      "tag": "0004_insights",
+      "breakpoints": true
     }
   ]
 }

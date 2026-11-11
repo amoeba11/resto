@@ -335,3 +335,96 @@ export const useSyncSheet = () =>
       body: JSON.stringify({ kind }),
     }),
   );
+
+export type LiveInsight = {
+  id: string;
+  outletId: string | null;
+  itemId: string | null;
+  kind: string;
+  typeLabel: string;
+  headline: string;
+  detail: string;
+  impact: number;
+  action: string;
+  actionLabel: string;
+  chart: number[];
+  status: string;
+  evidence: Record<string, unknown>;
+};
+const TONE: Record<string, string> = {
+  "Food cost": "orange",
+  Waste: "brown",
+  Sales: "green",
+  Suppliers: "blue",
+};
+
+export const useInsights = (outlet?: string) =>
+  useQuery({
+    queryKey: ["insights", outlet ?? "all"],
+    queryFn: () => api<{ insights: LiveInsight[] }>(`/api/insights${outlet && outlet !== "all" ? `?outlet=${outlet}` : ""}`).then((r) => r.insights),
+  });
+
+export const useRunInsights = () => useAction(() => api<{ count?: number; mode: string }>("/api/insights/run", { method: "POST" }));
+
+export const useInsightAction = () =>
+  useAction((input: { id: string; action: "dismiss" | "act" }) =>
+    api<{ summary?: string }>(`/api/insights/${input.id}`, {
+      method: "POST",
+      body: JSON.stringify({ action: input.action }),
+    }),
+  );
+
+export type LiveInventoryItem = {
+  id: string;
+  itemId: string;
+  outletId: string;
+  name: string;
+  category: string;
+  unit: string;
+  onHand: number;
+  par: number;
+  unitCost: number;
+  lastCountedAt: string | null;
+  history: number[];
+};
+
+export const useInventory = () =>
+  useQuery({
+    queryKey: ["inventory"],
+    queryFn: () => api<{ items: LiveInventoryItem[] }>("/api/inventory").then((r) => r.items),
+  });
+
+export type LiveWaste = {
+  id: string;
+  itemId: string;
+  item: string;
+  qty: number;
+  unit: string;
+  reason: string;
+  outletId: string;
+  cost: number;
+  loggedAt: string;
+};
+
+export const useWaste = () =>
+  useQuery({
+    queryKey: ["waste"],
+    queryFn: () => api<{ logs: LiveWaste[] }>("/api/waste").then((r) => r.logs),
+  });
+
+export const useSaveCounts = () =>
+  useAction((input: { outletId: string; counts: { itemId: string; qty: number }[] }) =>
+    api("/api/counts", { method: "POST", body: JSON.stringify(input) }),
+  );
+
+export const useAddToOrder = () =>
+  useAction((input: { outletId: string; lines: { itemId: string; qty: number }[] }) =>
+    api<{ summaries: string[] }>("/api/orders/add-items", { method: "POST", body: JSON.stringify(input) }),
+  );
+
+export const useLogWaste = () =>
+  useAction((input: { outletId: string; itemId: string; qty: number; reason: string; note?: string }) =>
+    api("/api/waste", { method: "POST", body: JSON.stringify(input) }),
+  );
+
+export { TONE };

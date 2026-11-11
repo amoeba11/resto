@@ -4,7 +4,7 @@
  * Nothing an approval unlocks leaves Resto until the undo window has closed; `sendGate` in
  * @resto/guardrails enforces that at send time.
  */
-import { approvals, invoices, poLines, purchaseOrders, teamMembers, type Db } from "@resto/db";
+import { approvals, invoices, poLines, purchaseOrders, teamMembers, transfers, type Db } from "@resto/db";
 import {
   UNDO_WINDOW_MS,
   type ApprovalDecision,
@@ -13,6 +13,7 @@ import {
 } from "@resto/shared";
 import { and, desc, eq, gte, inArray, type SQL } from "drizzle-orm";
 import { audit } from "./audit";
+import { completeTransfer, reverseTransfer } from "./insights/actions";
 import { nowOf, type ServiceContext } from "./context";
 import { DomainError, invariant, notFound } from "./errors";
 import { round2 } from "./text";
@@ -20,7 +21,7 @@ import { round2 } from "./text";
 export type ApprovalRow = typeof approvals.$inferSelect;
 
 /** Kinds that touch money owed or prices, which only the owner decides ("Finance is owner-only"). */
-const OWNER_ONLY: ApprovalKind[] = ["credit_request", "price_change", "new_supplier"];
+const OWNER_ONLY: ApprovalKind[] = ["credit_request", "price_change", "new_supplier", "transfer"];
 
 export type PurchaseOrderEdits = { lines: { poLineId: string; qty: number }[] };
 export type CreditRequestEdits = { message?: string };
@@ -101,6 +102,16 @@ export async function decideApproval(
         .update(purchaseOrders)
         .set({ status: "approved", approvedAt: now })
         .where(eq(purchaseOrders.id, approval.subjectId));
+    }
+
+    if (approval.kind === "transfer") {
+      if (status === "approved") await completeTransfer(tx, ctx.orgId, approval.subjectId);
+      if (status === "skipped") {
+        await tx
+          .update(transfers)
+          .set({ status: "cancelled" })
+          .where(eq(transfers.id, approval.subjectId));
+      }
     }
 
     const [updated] = await tx
@@ -205,6 +216,9 @@ export async function undoApproval(
         "conflict",
         "The credit request has already gone out",
       );
+    }
+    if (approval.kind === "transfer" && approval.status === "approved") {
+      await reverseTransfer(tx, ctx.orgId, approval.subjectId);
     }
 
     const [updated] = await tx

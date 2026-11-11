@@ -22,3 +22,7 @@ export * from "./spreadsheets/csv";
 export * from "./spreadsheets/read";
 export * from "./spreadsheets/transfer";
 export * from "./forecast/baseline";
+export * from "./insights/detect";
+export * from "./insights/store";
+export * from "./insights/actions";
+export * from "./insights/stock";

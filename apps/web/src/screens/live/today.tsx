@@ -14,8 +14,10 @@ import { useResto } from "@/components/resto-provider";
 import {
   useActivity,
   useApprovals,
+  useInsights,
   useOrders,
   useRunOrdering,
+  useWaste,
   type Approval,
   type OrderSummary,
 } from "@/lib/api";
@@ -88,6 +90,8 @@ export function LiveHome() {
   const pending = useApprovals({ outlet: selectedOutlet });
   const orders = useOrders(selectedOutlet);
   const activity = useActivity(30);
+  const insights = useInsights(selectedOutlet);
+  const waste = useWaste();
   const [view, setView] = useState("List");
   const [search, setSearch] = useState("");
   const runNow = useRunNow();
@@ -100,6 +104,11 @@ export function LiveHome() {
       a.status === "done" &&
       (selectedOutlet === "all" || !a.outletId || a.outletId === selectedOutlet),
   );
+  const top = (insights.data ?? []).slice(0, 2);
+  const wasteWeek = (waste.data ?? [])
+    .filter((log) => Date.now() - new Date(log.loggedAt).getTime() < 8 * 86400000)
+    .reduce((sum, log) => sum + log.cost, 0);
+  const food = (insights.data ?? []).find((row) => row.kind === "food_cost");
   const queue = (pending.data ?? []).filter((a) =>
     a.title.toLowerCase().includes(search.toLowerCase()),
   );
@@ -137,19 +146,19 @@ export function LiveHome() {
       />
       <AgentCallout>
         {orders.data && pending.data
-          ? agentSummary(list, pending.data)
+          ? `${agentSummary(list, pending.data)}${top.length ? ` ${top.map((row) => row.headline).join(" ")}` : ""}`
           : "Checking today’s orders…"}
       </AgentCallout>
       <div className="stats">
         <button onClick={() => navigate("pnl")}>
           <span>Food cost</span>
-          <strong>29.4%</strong>
-          <small>Demo figure until POS sales are connected</small>
+          <strong>{typeof food?.evidence.latest === "number" ? `${food.evidence.latest}%` : "—"}</strong>
+          <small>{food ? food.headline : "Run the Insights agent for a food-cost read"}</small>
         </button>
         <button onClick={() => navigate("waste")}>
           <span>Waste this week</span>
-          <strong>$412</strong>
-          <small>Demo figure until waste logging is live</small>
+          <strong>{waste.data ? `$${Math.round(wasteWeek)}` : "…"}</strong>
+          <small>Logged in the last 7 days</small>
         </button>
         <button onClick={() => navigate("orders")}>
           <span>Orders in transit</span>

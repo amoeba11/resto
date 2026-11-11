@@ -23,6 +23,9 @@ export function CountPage({
   showToast,
   openPanel,
   selectedOutlet,
+  onOrderLow,
+  onSaveCount,
+  onSaveWaste,
 }: {
   inventory: typeof initialItems
   setInventory: React.Dispatch<React.SetStateAction<typeof initialItems>>
@@ -32,19 +35,35 @@ export function CountPage({
   showToast: (t: string) => void
   openPanel: (p: Panel) => void
   selectedOutlet: string
+  onOrderLow?: (lines: { itemId: string; qty: number }[]) => Promise<void> | void
+  onSaveCount?: (lines: { itemId: string; qty: number }[]) => Promise<void> | void
+  onSaveWaste?: (entry: { itemId: string; qty: number; reason: string }) => Promise<void> | void
 }) {
   const [area, setArea] = useState("Walk-in")
   const [step, setStep] =
     useState<"home" | "camera" | "review" | "complete" | "listen" | "waste">(
       "home",
     )
+  const [transcript, setTranscript] = useState("2 heads romaine, spoiled")
   const [reason, setReason] = useState("Spoiled")
+  const [wasteItem, setWasteItem] = useState({ id: "romaine", name: "Romaine", qty: 2, unit: "heads" })
   const activeOutlet = selectedOutlet === "all" ? "deli" : selectedOutlet
   const countItems = inventory
     .filter((item) => item.outlet === activeOutlet || item.outlet === "all")
-    .slice(0, 5)
+    .slice()
+    .sort((a, b) => a.count / Math.max(a.par, 0.001) - b.count / Math.max(b.par, 0.001))
+    .slice(0, 8)
   const low = countItems.filter((item) => item.count < item.par)
   function addLowToOrder() {
+    const lines = low.flatMap((item) => {
+      const itemId = item.id.includes(":") ? item.id.split(":")[1]! : item.id
+      const qty = item.par - item.count
+      return qty > 0 ? [{ itemId, qty }] : []
+    })
+    if (onOrderLow) {
+      void Promise.resolve(onOrderLow(lines)).then(() => showToast("Low items added to the next draft"))
+      return
+    }
     setOrders((orders) =>
       orders.map((order) =>
         order.id === "freshfields-mar15"
@@ -75,6 +94,15 @@ export function CountPage({
     showToast("2 low items added to the FreshFields draft")
   }
   function saveWaste() {
+    const reasonCode =
+      reason === "Over-prep" ? "overprepped" : reason === "Dropped" ? "dropped" : reason === "Plate waste" ? "other" : "spoiled"
+    if (onSaveWaste) {
+      void Promise.resolve(onSaveWaste({ itemId: wasteItem.id, qty: wasteItem.qty, reason: reasonCode })).then(() => {
+        showToast("Waste entry saved")
+        setStep("home")
+      })
+      return
+    }
     addWaste({
       id: `w${Date.now()}`,
       item: "Spinach",
@@ -252,7 +280,20 @@ export function CountPage({
           </div>
           <div className="flow-actions">
             <AppButton onClick={() => setStep("camera")}>Retake</AppButton>
-            <AppButton primary onClick={() => setStep("complete")}>
+            <AppButton
+              primary
+              onClick={() => {
+                if (onSaveCount) {
+                  const lines = countItems.map((item) => ({
+                    itemId: item.id.includes(":") ? item.id.split(":")[1]! : item.id,
+                    qty: item.count,
+                  }))
+                  void Promise.resolve(onSaveCount(lines)).then(() => setStep("complete"))
+                  return
+                }
+                setStep("complete")
+              }}
+            >
               Count complete
             </AppButton>
           </div>
@@ -287,9 +328,33 @@ export function CountPage({
           <div className="voice-orb">
             ⌁<span>Listening…</span>
           </div>
-          <blockquote>“2 kg spinach, wilted”</blockquote>
-          <p>Tap when you’re done speaking.</p>
-          <AppButton primary onClick={() => setStep("waste")}>
+          <blockquote>“{transcript}”</blockquote>
+          <input
+            value={transcript}
+            onChange={(event) => setTranscript(event.target.value)}
+            aria-label="Waste transcript"
+          />
+          <p>Type it the way you’d say it, for example “2 heads romaine, spoiled”.</p>
+          <AppButton
+            primary
+            onClick={() => {
+              const match = /^(\d+(?:\.\d+)?)\s+(\w+)\s+(.+?)(?:,\s*(\w+))?$/.exec(transcript.trim())
+              if (match) {
+                const qty = Number(match[1])
+                const name = (match[3] ?? "").trim()
+                const found = inventory.find((item) => item.name.toLowerCase().includes(name.toLowerCase()))
+                setWasteItem({
+                  id: found ? (found.id.includes(":") ? found.id.split(":")[1]! : found.id) : name.toLowerCase(),
+                  name: found?.name ?? name,
+                  qty,
+                  unit: match[2] ?? found?.unit ?? "",
+                })
+                const spoken = (match[4] ?? "spoiled").toLowerCase()
+                setReason(spoken.startsWith("over") ? "Over-prep" : spoken.startsWith("drop") ? "Dropped" : "Spoiled")
+              }
+              setStep("waste")
+            }}
+          >
             Use transcript
           </AppButton>
           <AppButton onClick={() => setStep("home")}>Cancel</AppButton>
@@ -300,8 +365,8 @@ export function CountPage({
           <h2>New waste entry</h2>
           <Properties
             items={[
-              ["Item", "Spinach"],
-              ["Quantity", "2 kg"],
+              ["Item", wasteItem.name],
+              ["Quantity", `${wasteItem.qty} ${wasteItem.unit}`],
               [
                 "Outlet",
                 outlets.find((outlet) => outlet.id === activeOutlet)?.name,
@@ -386,7 +451,7 @@ export function InventoryPage({
               {inventory.filter((i) => i.status === "Low").length}
             </Tag>,
           ],
-          ["Last sync", "2 minutes ago"],
+          ["Last sync", "Live"],
         ]}
       />
       <section className="database">
@@ -600,6 +665,8 @@ export function WastePage({
   showToast,
   openPanel,
   selectedOutlet,
+  riskItems,
+  callout,
 }: {
   logs: typeof initialWasteLogs
   approvals: typeof initialApprovals
@@ -607,10 +674,12 @@ export function WastePage({
   showToast: (t: string) => void
   openPanel: (p: Panel) => void
   selectedOutlet: string
+  riskItems?: [string, string, string, string, string][]
+  callout?: string
 }) {
   const [special, setSpecial] = useState(false)
   const [promote, setPromote] = useState(true)
-  const risk = [
+  const risk = riskItems ?? [
     ["Spinach", "1 day", "$84", "Make a special", "deli"],
     ["Strawberries", "2 days", "$68", "Promote to fans", "roadhouse"],
     ["Salmon portions", "1 day", "$54", "Transfer", "roadhouse"],
@@ -680,8 +749,8 @@ export function WastePage({
         ]}
       />
       <AgentCallout>
-        Spinach at Deli is this week’s biggest leak: $84 at risk. Turn it
-        into a lunch special today and cut tomorrow’s prep by 20%.
+        {callout ??
+          "Spinach at Deli is this week’s biggest leak: $84 at risk. Turn it into a lunch special today and cut tomorrow’s prep by 20%."}
       </AgentCallout>
       <section className="database">
         <div className="database-title">
