@@ -8,7 +8,7 @@ import { AppButton } from "@resto/ui/components/app-button";
 import { PageContainer, CommandHint } from "@resto/ui/components/page-container";
 import { Properties } from "@resto/ui/components/properties";
 import { Tag } from "@resto/ui/components/tag";
-import { GmailIntegration } from "@/screens/live/integrations";
+import { GmailIntegration, SheetsIntegration } from "@/screens/live/integrations";
 
 export function AgentsPage({
   records,
@@ -230,6 +230,8 @@ export function IntegrationsPage({
       <div className="integration-grid">
         {records.map((integration) => integration.id === "gmail" ? (
           <GmailIntegration key={integration.id} />
+        ) : integration.id === "sheets" ? (
+          <SheetsIntegration key={integration.id} />
         ) : (
           <article key={integration.id}>
             <div className="integration-logo">

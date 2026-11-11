@@ -2,10 +2,12 @@ import type { AccountingSystem, SupplierMessenger } from "@resto/shared";
 import { MockAccounting } from "./accounting";
 import { gmailConfigFromEnv } from "./gmail";
 import { MockMessenger, TwilioMessenger } from "./messaging";
+import { sheetsMode } from "./sheets";
 
 export * from "./accounting";
 export * from "./gmail";
 export * from "./messaging";
+export * from "./sheets";
 
 type Env = Record<string, string | undefined>;
 
@@ -45,5 +47,6 @@ export function integrationModes(env: Env = process.env) {
     email: gmailConfigFromEnv(env) ? ("gmail" as const) : ("mock" as const),
     accounting: "mock" as const,
     claude: env.ANTHROPIC_API_KEY ? ("connected" as const) : ("mock" as const),
+    sheets: sheetsMode(env),
   };
 }

@@ -15,7 +15,8 @@
     "@resto/db": "workspace:*",
     "@resto/guardrails": "workspace:*",
     "@resto/shared": "workspace:*",
-    "drizzle-orm": "^0.45.4"
+    "drizzle-orm": "^0.45.4",
+    "exceljs": "^4.4.0"
   },
   "devDependencies": {
     "@resto/integrations": "workspace:*",

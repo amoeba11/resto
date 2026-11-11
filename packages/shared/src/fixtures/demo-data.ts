@@ -1121,6 +1121,7 @@ export const integrations = [
   },
   { id: "twilio", name: "Twilio", category: "Messaging", connected: true },
   { id: "gmail", name: "Gmail", category: "Email", connected: true },
+  { id: "sheets", name: "Google Sheets", category: "Spreadsheets", connected: false },
   {
     id: "quickbooks",
     name: "QuickBooks",

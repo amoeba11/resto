@@ -4,6 +4,7 @@ import { useState } from "react";
 import { initialApprovals, initialOrders, items as initialItems, orderLineItems, outlets, suppliers, wasteLogs as initialWasteLogs } from "@resto/shared/fixtures";
 import { DatabaseHeader } from "@/components/database-header";
 import { PageHeader } from "@/components/page-header";
+import { SpreadsheetPanel } from "@/components/spreadsheet-panel";
 import { type Panel } from "@/lib/navigation";
 import { AgentCallout } from "@resto/ui/components/agent-callout";
 import { AppButton } from "@resto/ui/components/app-button";
@@ -375,6 +376,7 @@ export function InventoryPage({
           •••
         </button>
       </PageHeader>
+      <SpreadsheetPanel />
       <Properties
         items={[
           ["Items tracked", inventory.length],

@@ -17,3 +17,7 @@ export * from "./invoices/ingest";
 export * from "./invoices/match";
 export * from "./invoices/settle";
 export * from "./text";
+export * from "./spreadsheets/columns";
+export * from "./spreadsheets/csv";
+export * from "./spreadsheets/read";
+export * from "./spreadsheets/transfer";

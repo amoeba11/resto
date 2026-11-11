@@ -36,6 +36,7 @@ export type Integrations = {
   email: "gmail" | "mock";
   accounting: "connected" | "mock";
   claude: "connected" | "mock";
+  sheets: "google" | "mock";
 };
 export type Mailbox = Awaited<ReturnType<typeof mailboxStatus>>;
 
@@ -280,4 +281,57 @@ export const useUploadInvoice = () =>
 export const useSendCredit = () =>
   useAction((invoiceId: string) =>
     api<SendResult>(`/api/invoices/${invoiceId}/credit-request`, { method: "POST" }),
+  );
+
+export type ImportColumn = { field: string; label: string; required: boolean };
+export type ImportInspect = {
+  headers: string[];
+  rowCount: number;
+  columns: ImportColumn[];
+  suggestedMapping: Record<string, string | null>;
+};
+export type ImportRun = {
+  mapping: Record<string, string | null>;
+  preview: Record<string, string>[];
+  errors: { row: number; message: string }[];
+  valid: number;
+  invalid: number;
+  written?: number;
+};
+
+const importForm = (kind: string, file: File, mapping?: Record<string, string | null>) => {
+  const form = new FormData();
+  form.set("kind", kind);
+  form.set("file", file);
+  if (mapping) form.set("mapping", JSON.stringify(mapping));
+  return form;
+};
+
+export const useInspectImport = () =>
+  useAction((input: { kind: string; file: File }) =>
+    api<ImportInspect>("/api/imports/inspect", { method: "POST", body: importForm(input.kind, input.file) }),
+  );
+
+export const usePreviewImport = () =>
+  useAction((input: { kind: string; file: File; mapping: Record<string, string | null> }) =>
+    api<{ preview: ImportRun }>("/api/imports/preview", {
+      method: "POST",
+      body: importForm(input.kind, input.file, input.mapping),
+    }),
+  );
+
+export const useCommitImport = () =>
+  useAction((input: { kind: string; file: File; mapping: Record<string, string | null> }) =>
+    api<{ result: ImportRun }>("/api/imports/commit", {
+      method: "POST",
+      body: importForm(input.kind, input.file, input.mapping),
+    }),
+  );
+
+export const useSyncSheet = () =>
+  useAction((kind: string) =>
+    api<{ mode: "mock" | "google"; rows: number }>("/api/integrations/sheets", {
+      method: "POST",
+      body: JSON.stringify({ kind }),
+    }),
   );

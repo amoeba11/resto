@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { AppButton } from "@resto/ui/components/app-button";
 import { useResto } from "@/components/resto-provider";
-import { useCheckMail, useDisconnectGmail, useMailbox } from "@/lib/api";
+import { useCheckMail, useDisconnectGmail, useMailbox, useSyncSheet } from "@/lib/api";
 
 const RETURN_TOASTS: Record<string, string> = {
   connected: "Gmail connected · the agent now emails suppliers from your address",
@@ -109,4 +109,35 @@ export function MailboxPoller() {
     return () => window.clearInterval(timer);
   }, [active, mutate]);
   return null;
+}
+
+/** Google Sheets tile. Syncs an export when a spreadsheet is configured, and mocks it otherwise. */
+export function SheetsIntegration() {
+  const { showToast } = useResto();
+  const sync = useSyncSheet();
+  return (
+    <article>
+      <div className="integration-logo">GS</div>
+      <div>
+        <h2>Google Sheets</h2>
+        <p>Spreadsheets · inventory, counts, waste and insights. Mocked until a sheet is configured.</p>
+      </div>
+      <AppButton
+        onClick={() =>
+          sync.mutate("inventory", {
+            onSuccess: (result) =>
+              showToast(
+                result.mode === "google"
+                  ? `Synced ${result.rows} inventory rows to Google Sheets`
+                  : `Sheets is mocked · ${result.rows} inventory rows ready, nothing was sent`,
+              ),
+            onError: (error) => showToast(error.message),
+          })
+        }
+        disabled={sync.isPending}
+      >
+        {sync.isPending ? "Syncing…" : "Sync inventory"}
+      </AppButton>
+    </article>
+  );
 }
