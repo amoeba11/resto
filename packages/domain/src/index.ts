@@ -26,3 +26,4 @@ export * from "./insights/detect";
 export * from "./insights/store";
 export * from "./insights/actions";
 export * from "./insights/stock";
+export * from "./promotions";

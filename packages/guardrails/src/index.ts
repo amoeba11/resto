@@ -205,3 +205,32 @@ export function sendGate(input: SendGateInput, now: Date = new Date()): SendGate
   }
   return input.autoApproved ? { allowed: true } : { allowed: false, reason: "awaiting_approval" };
 }
+
+export type RecipientCheck = {
+  optedIn: boolean;
+  sendsThisWeek: number;
+  /** Bought in the last 7 days. Weekly buyers are left alone. */
+  weeklyBuyer: boolean;
+  /** True when the clock is inside quiet hours. */
+  quietHours: boolean;
+  messageCapPerWeek: number;
+};
+
+export type RecipientBlock = "not_opted_in" | "frequency_cap" | "weekly_buyer" | "quiet_hours";
+
+/** Hard limits for a promotion send. Every failure is a reason in code, not a prompt. */
+export function screenRecipient(input: RecipientCheck): { ok: true } | { ok: false; reason: RecipientBlock } {
+  if (!input.optedIn) return { ok: false, reason: "not_opted_in" };
+  if (input.sendsThisWeek >= input.messageCapPerWeek) return { ok: false, reason: "frequency_cap" };
+  if (input.weeklyBuyer) return { ok: false, reason: "weekly_buyer" };
+  if (input.quietHours) return { ok: false, reason: "quiet_hours" };
+  return { ok: true };
+}
+
+/** 9pm–9am in the restaurant's zone. Default America/Detroit. */
+export function inQuietHours(now: Date, timeZone = "America/Detroit"): boolean {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone }).format(now),
+  );
+  return hour >= 21 || hour < 9;
+}

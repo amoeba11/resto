@@ -6,6 +6,7 @@
 import { Inngest } from "inngest";
 import { mailboxSyncHandler, pollMailboxesHandler, renewMailboxWatches } from "../mailbox";
 import { insightsRunHandler } from "./insights";
+import { promotionsRunHandler } from "./promotions";
 import {
   EVENTS,
   invoiceHandler,
@@ -23,6 +24,9 @@ export const DAILY_ORDERING_CRON = "TZ=America/Detroit 0 5 * * *";
 
 /** After the ordering run, so the brief can mention both. */
 export const DAILY_INSIGHTS_CRON = "TZ=America/Detroit 30 5 * * *";
+
+/** After insights, so campaigns can use the fresh findings. */
+export const DAILY_PROMOTIONS_CRON = "TZ=America/Detroit 0 6 * * *";
 
 /**
  * How often connected mailboxes are checked for new mail. Every minute is fine on the local dev
@@ -122,6 +126,16 @@ export function createOrderingFunctions(deps: AgentDeps) {
       insightsRunHandler(deps, (event?.data ?? {}) as { orgId?: string }, asStep(step)),
   );
 
+  const promotionsRun = inngest.createFunction(
+    {
+      id: "promotions-daily-run",
+      name: "Promotions agent: draft campaigns",
+      triggers: [{ cron: DAILY_PROMOTIONS_CRON }, { event: "promotions/run" }],
+    },
+    async ({ event, step }) =>
+      promotionsRunHandler(deps, (event?.data ?? {}) as { orgId?: string }, asStep(step)),
+  );
+
   let gmailOn = false;
   try {
     gmailOn = Boolean(deps.gmail?.());
@@ -135,6 +149,7 @@ export function createOrderingFunctions(deps: AgentDeps) {
     invoices,
     mailboxSync,
     insightsRun,
+    promotionsRun,
     ...(gmailOn ? [mailboxPoll, mailboxWatch] : []),
   ];
 }

@@ -4,7 +4,7 @@
  * Nothing an approval unlocks leaves Resto until the undo window has closed; `sendGate` in
  * @resto/guardrails enforces that at send time.
  */
-import { approvals, invoices, poLines, purchaseOrders, teamMembers, transfers, type Db } from "@resto/db";
+import { approvals, campaigns, invoices, poLines, purchaseOrders, teamMembers, transfers, type Db } from "@resto/db";
 import {
   UNDO_WINDOW_MS,
   type ApprovalDecision,
@@ -112,6 +112,13 @@ export async function decideApproval(
           .set({ status: "cancelled" })
           .where(eq(transfers.id, approval.subjectId));
       }
+    }
+
+    if (approval.kind === "campaign") {
+      await tx
+        .update(campaigns)
+        .set({ status: status === "skipped" ? "skipped" : "approved" })
+        .where(eq(campaigns.id, approval.subjectId));
     }
 
     const [updated] = await tx

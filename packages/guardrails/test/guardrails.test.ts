@@ -150,3 +150,19 @@ describe("sendGate", () => {
     expect(sendGate({ autoApproved: false }, now).allowed).toBe(false);
   });
 });
+
+describe("promotion recipients", () => {
+  it("requires opt-in, a frequency cap, quiet hours, and skips weekly buyers", async () => {
+    const { inQuietHours, screenRecipient } = await import("../src");
+    const base = { optedIn: true, sendsThisWeek: 0, weeklyBuyer: false, quietHours: false, messageCapPerWeek: 1 };
+    expect(screenRecipient(base)).toEqual({ ok: true });
+    expect(screenRecipient({ ...base, optedIn: false }).ok).toBe(false);
+    expect(screenRecipient({ ...base, sendsThisWeek: 1 }).ok).toBe(false);
+    expect(screenRecipient({ ...base, weeklyBuyer: true }).ok).toBe(false);
+    expect(screenRecipient({ ...base, quietHours: true }).ok).toBe(false);
+    const night = new Date("2026-03-13T02:00:00Z");
+    const morning = new Date("2026-03-13T16:00:00Z");
+    expect(inQuietHours(night)).toBe(true);
+    expect(inQuietHours(morning)).toBe(false);
+  });
+});

@@ -5,11 +5,12 @@
  * ingredients: deli meats, cheese and rye at the Deli; barbecue, fried chicken, fish, mac and
  * cheese and grits at the Roadhouse. Safe to run more than once.
  */
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { Db } from "./client";
 import { DEMO_MANAGER_ID, DEMO_ORG_ID, DEMO_OWNER_ID } from "./demo";
 import { seedHistory } from "./seed-history";
 import { rebuildForecasts } from "./forecast-baseline";
+import { seedCustomers } from "./seed-customers";
 import {
   agentLimits,
   items,
@@ -389,17 +390,23 @@ export async function seedDemo(db: Db, options: { today?: Date } = {}): Promise<
           id: "lim_promotions_all",
           orgId: DEMO_ORG_ID,
           agent: "promotions",
-          enabled: false,
+          enabled: true,
           messageCapPerWeek: 1,
         },
       ])
       .onConflictDoNothing();
+
+    await tx
+      .update(agentLimits)
+      .set({ enabled: true, messageCapPerWeek: 1 })
+      .where(eq(agentLimits.id, "lim_promotions_all"));
 
     await seedHistory(tx, today, [
       ...STOCK.map(([outletId, itemId, , onHand]) => ({ outletId, itemId, onHand })),
       { outletId: "roadhouse" as const, itemId: "strawberries" as const, onHand: 28 },
     ]);
 
+    await seedCustomers(tx, today);
     await rebuildForecasts({ db: tx, orgId: DEMO_ORG_ID, now: () => today });
   });
 }

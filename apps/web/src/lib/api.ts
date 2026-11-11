@@ -428,3 +428,46 @@ export const useLogWaste = () =>
   );
 
 export { TONE };
+
+export type LiveCustomer = {
+  id: string;
+  name: string;
+  outletId: string | null;
+  segment: string;
+  visits: number;
+  visitsPerWeek: number;
+  lastVisit: string | null;
+  averageSpend: number;
+  lifetimeSpend: number;
+  channels: { channel: string; optedIn: boolean }[];
+};
+
+export const useCustomers = () =>
+  useQuery({
+    queryKey: ["customers"],
+    queryFn: () => api<{ customers: LiveCustomer[] }>("/api/customers").then((r) => r.customers),
+  });
+
+export type LiveCampaign = {
+  id: string;
+  name: string;
+  outletId: string | null;
+  audience: string;
+  audienceCount: number;
+  channel: string;
+  status: string;
+  expectedUplift: number;
+  segment: string;
+};
+
+export const useCampaigns = () =>
+  useQuery({
+    queryKey: ["campaigns"],
+    queryFn: () => api<{ campaigns: LiveCampaign[] }>("/api/campaigns").then((r) => r.campaigns),
+  });
+
+export const useRunPromotions = () =>
+  useAction(() => api<{ drafted?: number; mode: string }>("/api/campaigns/run", { method: "POST" }));
+
+export const useSendCampaign = () =>
+  useAction((id: string) => api<{ sent: number; blocked: number }>(`/api/campaigns/${id}/send`, { method: "POST" }));

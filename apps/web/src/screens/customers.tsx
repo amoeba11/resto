@@ -17,26 +17,23 @@ export function RegularsPage({
   selectedOutlet,
   navigate,
   openPanel,
+  people,
 }: {
   selectedOutlet: string
   navigate: (r: string) => void
   openPanel: (p: Panel) => void
+  people?: typeof customers
 }) {
-  const views = [
-    "All",
-    "Matcha regulars (212)",
-    "Brunch weekenders (340)",
-    "Lapsed 30+ days (95)",
-  ]
+  const source = people ?? customers
+  const segments = [...new Set(source.flatMap((customer) => customer.segment))]
+  const views = ["All", ...segments.map((name) => `${name} (${source.filter((c) => c.segment.includes(name)).length})`)]
   const [view, setView] = useState("All")
   const [search, setSearch] = useState("")
   const [opted, setOpted] = useState<Record<string, boolean>>(
-    Object.fromEntries(
-      customers.map((customer) => [customer.id, customer.optedIn]),
-    ),
+    Object.fromEntries(source.map((customer) => [customer.id, customer.optedIn])),
   )
   const segment = view.replace(/\s\(\d+\)$/, "")
-  const rows = customers.filter(
+  const rows = source.filter(
     (customer) =>
       (view === "All" || customer.segment.includes(segment)) &&
       (selectedOutlet === "all" || customer.outlet === selectedOutlet) &&
@@ -265,11 +262,15 @@ export function CampaignsPage({
   navigate,
   openPanel,
   selectedOutlet,
+  onRun,
+  running,
 }: {
   records: typeof initialCampaigns
   navigate: (r: string) => void
   openPanel: (p: Panel) => void
   selectedOutlet: string
+  onRun?: () => void
+  running?: boolean
 }) {
   const [view, setView] = useState("Table")
   const [search, setSearch] = useState("")
@@ -288,10 +289,8 @@ export function CampaignsPage({
         subtitle="Personal offers, with consent and frequency built in."
         crumbs={["Customers", "Campaigns"]}
       >
-        <button
-          onClick={() => openPanel({ type: "new", title: "New campaign" })}
-        >
-          New campaign
+        <button onClick={() => onRun?.()} disabled={!onRun || running}>
+          {running ? "Drafting…" : "Run now"}
         </button>
         <button
           onClick={() =>
@@ -303,9 +302,9 @@ export function CampaignsPage({
       </PageHeader>
       <Properties
         items={[
-          ["Active", "2"],
-          ["Sent this month", "1,284"],
-          ["Avg. redemption", "14.8%"],
+          ["Active", String(records.filter((row) => row.status !== "Completed" && row.status !== "Sent").length)],
+          ["Sent this month", String(records.reduce((sum, row) => sum + (row.sent || 0), 0))],
+          ["Avg. expected lift", records.length ? `$${(records.reduce((sum, row) => sum + row.aovLift, 0) / records.length).toFixed(2)}` : "—"],
         ]}
       />
       <section className="database">

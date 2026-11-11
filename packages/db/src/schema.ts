@@ -30,6 +30,7 @@ import type {
   AgentActionStatus,
   ApprovalKind,
   ApprovalStatus,
+  CampaignStatus,
   CountMethod,
   InvoiceSource,
   InvoiceStatus,
@@ -366,6 +367,61 @@ export const recipeLines = pgTable(
   (t) => [index("recipe_lines_recipe_idx").on(t.recipeId)],
 );
 
+// ---------------------------------------------------------------------------
+// D6 Customers and consent
+
+export const customers = pgTable(
+  "customers",
+  {
+    id: id("cus"),
+    orgId: orgId(),
+    name: text("name").notNull(),
+    phone: text("phone"),
+    email: text("email"),
+    /** The outlet they usually visit. */
+    outletId: text("outlet_id").references(() => outlets.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("customers_org_idx").on(t.orgId)],
+);
+
+export const tasteProfiles = pgTable(
+  "taste_profiles",
+  {
+    id: id("taste"),
+    orgId: orgId(),
+    customerId: text("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    segment: text("segment").notNull(),
+    /** Menu item this segment is built from. */
+    favoriteMenuItemId: text("favorite_menu_item_id").references(() => menuItems.id, {
+      onDelete: "set null",
+    }),
+    visits: integer("visits").notNull().default(0),
+    visitsPerWeek: qty("visits_per_week").notNull().default(0),
+    lastVisit: date("last_visit", { mode: "string" }),
+    averageSpend: money("average_spend").notNull().default(0),
+    lifetimeSpend: money("lifetime_spend").notNull().default(0),
+  },
+  (t) => [uniqueIndex("taste_profiles_customer_uq").on(t.customerId)],
+);
+
+export const consents = pgTable(
+  "consents",
+  {
+    id: id("con"),
+    orgId: orgId(),
+    customerId: text("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    channel: text("channel").$type<"whatsapp" | "sms" | "email">().notNull(),
+    optedIn: boolean("opted_in").notNull().default(false),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("consents_customer_channel_uq").on(t.customerId, t.channel)],
+);
+
 /** A guest check. The demo seed writes one check per outlet per service period. */
 export const posOrders = pgTable(
   "pos_orders",
@@ -382,6 +438,7 @@ export const posOrders = pgTable(
     subtotal: money("subtotal").notNull().default(0),
     source: text("source").$type<PosSource>().notNull().default("pos"),
     externalId: text("external_id"),
+    customerId: text("customer_id").references(() => customers.id, { onDelete: "set null" }),
   },
   (t) => [index("pos_orders_outlet_date_idx").on(t.outletId, t.businessDate)],
 );
@@ -782,6 +839,48 @@ export const insights = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("insights_org_status_idx").on(t.orgId, t.status, t.rank)],
+);
+
+export const campaigns = pgTable(
+  "campaigns",
+  {
+    id: id("cmp"),
+    orgId: orgId(),
+    outletId: text("outlet_id").references(() => outlets.id, { onDelete: "cascade" }),
+    insightId: text("insight_id").references(() => insights.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    segment: text("segment").notNull(),
+    audience: text("audience").notNull(),
+    offer: text("offer").notNull(),
+    message: text("message").notNull(),
+    channel: text("channel").$type<"whatsapp" | "sms" | "email">().notNull(),
+    sendAt: ts("send_at"),
+    expectedUplift: money("expected_uplift").notNull().default(0),
+    reasoning: text("reasoning").notNull(),
+    status: text("status").$type<CampaignStatus>().notNull().default("drafted"),
+    audienceCount: integer("audience_count").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index("campaigns_org_status_idx").on(t.orgId, t.status)],
+);
+
+export const campaignSends = pgTable(
+  "campaign_sends",
+  {
+    id: id("send"),
+    orgId: orgId(),
+    campaignId: text("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    customerId: text("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    channel: text("channel").notNull(),
+    status: text("status").$type<"sent" | "blocked">().notNull(),
+    reason: text("reason"),
+    sentAt: ts("sent_at"),
+  },
+  (t) => [index("campaign_sends_campaign_idx").on(t.campaignId)],
 );
 
 /** Append-only. A trigger in the migration rejects UPDATE and DELETE. */

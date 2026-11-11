@@ -117,6 +117,9 @@ export type InsightAction = (typeof INSIGHT_ACTIONS)[number];
 export const INSIGHT_STATUSES = ["open", "dismissed", "acted"] as const;
 export type InsightStatus = (typeof INSIGHT_STATUSES)[number];
 
+export const CAMPAIGN_STATUSES = ["drafted", "pending_approval", "approved", "sent", "skipped"] as const;
+export type CampaignStatus = (typeof CAMPAIGN_STATUSES)[number];
+
 export const AGENT_ACTION_STATUSES = ["done", "pending_approval", "failed"] as const;
 export type AgentActionStatus = (typeof AGENT_ACTION_STATUSES)[number];
 
