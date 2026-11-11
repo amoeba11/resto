@@ -64,17 +64,18 @@ describe("5.1 calculate need", () => {
   it("works out quantities from stock, forecast and par, rounded to cases", async () => {
     const need = await calculateNeed(ctx, { outletId: "roadhouse" });
     const milk = need.find((l) => l.itemId === "whole-milk")!;
-    // Friday forecast 20.7 × 1.1 = 22.77 target; 8 on hand; same-day delivery → 14.77 → 15.
+    // Friday's moving average sits under par (20). 8 on hand, same-day delivery → order 12.
     expect(milk).toMatchObject({
       supplierId: "coastal-dairy",
       deliveryDate: "2026-03-13",
-      qty: 15,
+      qty: 12,
     });
     expect(milk.explanation).toMatchObject({
       onHand: 8,
-      target: 22.77,
+      target: 20,
       forecastSource: "forecast",
     });
+    expect(milk.explanation.forecast * 1.1).toBeLessThan(20);
     const oat = need.find((l) => l.itemId === "oat-milk")!;
     expect(oat.qty % 6).toBe(0);
     // Brioche buns are over par today but two days of use before Baker & Co. can deliver.
@@ -136,7 +137,7 @@ describe("Coastal Dairy: sent within limits, short and over-priced, credit reque
     const message = messenger.outbox.at(-1)!;
     expect(message).toMatchObject({ to: "+17345550188", channel: "whatsapp" });
     expect(message.body).toContain("Hi Marco, this is Resto");
-    expect(message.body).toContain("15 gal Whole milk, 1 gal");
+    expect(message.body).toContain("12 gal Whole milk, 1 gal");
     expect((await sendOrder(ctx, poId, messenger)).sent).toBe(false); // never twice
   });
 
@@ -147,15 +148,15 @@ describe("Coastal Dairy: sent within limits, short and over-priced, credit reque
       status: "partially_confirmed",
       eta: "10:45",
       lines: [
-        { item: "whole milk", qty: 13, unitPrice: null, substitute: null },
+        { item: "whole milk", qty: 10, unitPrice: null, substitute: null },
         { item: "oat milk", qty: null, unitPrice: 3, substitute: null },
       ],
       allOtherLinesConfirmed: true,
-      summary: "Confirmed, only 13 whole milk; oat milk now $3.00; driver at 10:45",
+      summary: "Confirmed, only 10 whole milk; oat milk now $3.00; driver at 10:45",
     };
     const reply = await recordSupplierReply(ctx, {
       supplierId: "coastal-dairy",
-      body: "Confirmed. Only 13 whole milk today. Oat milk is $3.00 now. Driver arriving 10:45.",
+      body: "Confirmed. Only 10 whole milk today. Oat milk is $3.00 now. Driver arriving 10:45.",
       parsed,
       provider: "mock",
     });
@@ -171,9 +172,9 @@ describe("Coastal Dairy: sent within limits, short and over-priced, credit reque
     expect(order.eta).toBe("10:45");
     const milk = order.lines.find((l) => l.itemId === "whole-milk")!;
     const cream = order.lines.find((l) => l.itemId === "cream")!;
-    expect(milk.qtyConfirmed).toBe(13);
+    expect(milk.qtyConfirmed).toBe(10);
     expect(cream.qtyConfirmed).toBe(cream.qtyOrdered);
-    expect(milk.why).toMatch(/^Target 22.77 gal from forecast use of 20.7/);
+    expect(milk.why).toMatch(/^Target 20 gal from your par level, which is above forecast use of/);
   });
 
   it("5.5 checks in the delivery and adds it to stock", async () => {
@@ -197,7 +198,7 @@ describe("Coastal Dairy: sent within limits, short and over-priced, credit reque
       .select()
       .from(stockLevels)
       .where(and(eq(stockLevels.outletId, "roadhouse"), eq(stockLevels.itemId, "whole-milk")));
-    expect(milk!.onHand).toBe(8 + 13);
+    expect(milk!.onHand).toBe(8 + 10);
   });
 
   it("5.6 matches the invoice and finds what was over-billed", async () => {
@@ -213,7 +214,7 @@ describe("Coastal Dairy: sent within limits, short and over-priced, credit reque
         date: "2026-03-13",
         poReference: orderReference(poId),
         lines: [
-          { description: "Whole Milk 1gal", qty: 15, unitPrice: 3.4, amount: 51 },
+          { description: "Whole Milk 1gal", qty: 12, unitPrice: 3.4, amount: 40.8 },
           {
             description: "Oat Milk 32oz",
             qty: qty("oat-milk"),
@@ -233,7 +234,7 @@ describe("Coastal Dairy: sent within limits, short and over-priced, credit reque
             amount: qty("butter") * 3.8,
           },
         ],
-        total: 51 + qty("oat-milk") * 3 + qty("cream") * 4.2 + qty("butter") * 3.8,
+        total: 40.8 + qty("oat-milk") * 3 + qty("cream") * 4.2 + qty("butter") * 3.8,
       },
     });
     expect(invoice.poId).toBe(poId);
@@ -274,7 +275,7 @@ describe("Coastal Dairy: sent within limits, short and over-priced, credit reque
     expect(sent.sent).toBe(true);
     const message = messenger.outbox.at(-1)!.body;
     expect(message).toContain("invoice CD-1048");
-    expect(message).toContain("Billed 15 gal Whole milk, 1 gal, 13 gal delivered ($6.80)");
+    expect(message).toContain("Billed 12 gal Whole milk, 1 gal, 10 gal delivered ($6.80)");
 
     const detail = await getInvoice(ctx, invoice!.id);
     expect(detail.status).toBe("credit_requested");

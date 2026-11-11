@@ -9,9 +9,9 @@ import { sql } from "drizzle-orm";
 import type { Db } from "./client";
 import { DEMO_MANAGER_ID, DEMO_ORG_ID, DEMO_OWNER_ID } from "./demo";
 import { seedHistory } from "./seed-history";
+import { rebuildForecasts } from "./forecast-baseline";
 import {
   agentLimits,
-  forecasts,
   items,
   organisations,
   outlets,
@@ -251,11 +251,6 @@ const STOCK: [OutletId, ItemId, number, number, number][] = [
   ["deli", "coffee", 6, 3, 2],
 ];
 
-const FORECAST_DAYS = 14;
-
-/** Busier on Fridays and Saturdays, quieter on Mondays. */
-const WEEKDAY_FACTOR = [0.95, 0.85, 0.95, 1, 1.05, 1.15, 1.15];
-
 function isoDate(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
@@ -345,9 +340,7 @@ export async function seedDemo(db: Db, options: { today?: Date } = {}): Promise<
       )
       .onConflictDoNothing();
 
-    await tx
-      .insert(stockLevels)
-      .values(
+    await tx.insert(stockLevels).values(
         STOCK.map(([outletId, itemId, par, onHand]) => ({
           id: `stk_${outletId}_${itemId}`,
           orgId: DEMO_ORG_ID,
@@ -378,37 +371,6 @@ export async function seedDemo(db: Db, options: { today?: Date } = {}): Promise<
         set: { expiresOn: sql`excluded.expires_on`, par: sql`excluded.par` },
       });
 
-    const strawberryForecasts = Array.from({ length: FORECAST_DAYS }, (_, offset) => {
-      const day = new Date(today);
-      day.setUTCDate(day.getUTCDate() + offset);
-      return {
-        orgId: DEMO_ORG_ID,
-        outletId: "roadhouse" as const,
-        itemId: "strawberries",
-        date: isoDate(day),
-        qty: 1,
-        source: "seed" as const,
-      };
-    });
-    await tx.insert(forecasts).values(strawberryForecasts).onConflictDoNothing();
-
-    const forecastRows = STOCK.flatMap(([outletId, itemId, , , daily]) =>
-      Array.from({ length: FORECAST_DAYS }, (_, offset) => {
-        const day = new Date(today);
-        day.setUTCDate(day.getUTCDate() + offset);
-        const factor = WEEKDAY_FACTOR[day.getUTCDay()] ?? 1;
-        return {
-          orgId: DEMO_ORG_ID,
-          outletId,
-          itemId,
-          date: isoDate(day),
-          qty: Math.round(daily * factor * 10) / 10,
-          source: "seed" as const,
-        };
-      }),
-    );
-    await tx.insert(forecasts).values(forecastRows).onConflictDoNothing();
-
     await tx
       .insert(agentLimits)
       .values([
@@ -437,6 +399,8 @@ export async function seedDemo(db: Db, options: { today?: Date } = {}): Promise<
       ...STOCK.map(([outletId, itemId, , onHand]) => ({ outletId, itemId, onHand })),
       { outletId: "roadhouse" as const, itemId: "strawberries" as const, onHand: 28 },
     ]);
+
+    await rebuildForecasts({ db: tx, orgId: DEMO_ORG_ID, now: () => today });
   });
 }
 

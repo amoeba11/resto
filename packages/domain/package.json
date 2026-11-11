@@ -9,7 +9,7 @@
   "scripts": {
     "lint": "eslint src",
     "typecheck": "tsc -p .",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests --no-file-parallelism"
   },
   "dependencies": {
     "@resto/db": "workspace:*",
