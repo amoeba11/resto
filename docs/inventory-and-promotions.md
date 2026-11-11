@@ -49,7 +49,12 @@ Downloads:
 weekday, then the recipe quantities. Source is `baseline`. The ordering agent only reads the table.
 Strawberries have no recipe, so their forecast is 0.
 
+## Insights
+
+`POST /api/insights/run` detects findings and saves them. On Insights, **Run now** does that
+without Inngest. Take action adds a draft line, lowers a par, asks approval for a transfer, or
+hands a special to Promotions.
+
 ## Not yet
 
-- The Insights agent, its daily run, and wiring Count, Inventory, Waste Radar, Insights and Home.
 - Customers, campaigns and the Promotions agent.

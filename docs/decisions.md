@@ -69,3 +69,18 @@ Newest first.
 - **No recipe usage means a forecast of 0.** Roadhouse strawberries are the example. Par still
   drives an order for items that have a supplier. The eight-week pastrami rise is averaged into
   the weekday figure; the trend itself stays in the sales history for the Insights agent.
+
+## 11 Nov 2026 — Insights agent
+
+- **Numbers are computed, then optionally phrased.** Detectors write the evidence and the dollar
+  impact. Claude may replace the headline and detail and reorder the feed. A bad or missing model
+  reply leaves the detector's text in place.
+
+- **Take action is a click, not an automatic send.** Add-to-order drops a line on a draft.
+  Lower-par updates the par. A transfer creates an approval and moves stock only after the owner
+  approves (undo puts it back). Suggest-a-special records a handoff for the Promotions agent and
+  sends nothing.
+
+- **Food-cost drift is measured from the latest supplier price rise**, not from a flat unit cost,
+  so the cod increase shows up. The threshold is 0.05 percentage points because one ingredient is
+  a small share of the check.

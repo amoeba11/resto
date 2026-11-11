@@ -246,13 +246,13 @@ The fixture shapes are display-ready (for example `value: "$640"`, status `"Out 
 | Area | Status |
 |---|---|
 | Monorepo, tooling, CI | Done |
-| Front end: all 22 pages + detail pages, sidebar, ⌘K, Ask Resto shell, mobile layout | Done as a clickable prototype. Home, Approvals, Orders, the Order page and Invoices read the API. The rest still use fixture data |
+| Front end: all 22 pages + detail pages, sidebar, ⌘K, Ask Resto shell, mobile layout | Done as a clickable prototype. Home, Approvals, Orders, the Order page, Invoices, Count, Inventory, Waste Radar and Insights read the API. The rest still use fixture data |
 | Database schema, migrations, RLS, seed data | Ordering tables plus D1 sales, D2 waste and transfers, D4 recipes and menu, and supplier price history. Row-level security not started. Demo seed includes 8 weeks of sales, counts and waste |
 | Auth (Supabase) and role-based access | Not started; requests act as the demo organisation. The sidebar role switcher is a demo control |
 | API route handlers and webhooks | Ordering, approvals, invoices, suppliers, Gmail. Inventory and promotions routes not started |
 | Approvals, guardrails, audit log | Done for the ordering path (spend cap, approved suppliers, price rise, undo window) |
-| Agents (Inngest workflows + Claude) | Ordering agent done, with an inline fallback when Inngest is not running. Insights and Promotions not started |
-| Forecast service | The ordering agent reads `forecasts`, now filled by a TypeScript weekday moving average of sales × recipes. The Python service is still dependencies only |
+| Agents (Inngest workflows + Claude) | Ordering agent and Insights agent, each with an inline fallback when Inngest is not running. Promotions not started |
+| Forecast service | The ordering agent reads `forecasts`, filled by a TypeScript weekday moving average of sales × recipes. The Python service is still dependencies only |
 | Integrations (Square, Twilio/WhatsApp, QuickBooks) | Gmail and Twilio when configured, mock otherwise. Accounting posts to a mock ledger. CSV and XLSX import/export work with no keys. Google Sheets sync is mock unless a spreadsheet id and token are set |
 
 Parts of the front end are visual stand-ins that need real implementations, not just data: there is no login page; the camera count viewfinder, voice count and call recording are simulated; charts are static SVG drawn from fixture arrays; the side panel's Filter, Sort, New and Edit forms are generic placeholders; Ask Resto only shows a toast; and there is no PWA manifest or offline support yet.

@@ -9,7 +9,7 @@ next one starts. Demo path: `pnpm db:seed` with an empty `.env`.
 - [x] **1. Inventory data foundation** — branch `feat/inventory-data`
 - [x] **2. Spreadsheet integration** — branch `feat/spreadsheets`
 - [x] **3. Forecast baseline** — branch `feat/forecast-baseline`
-- [ ] **4. Insights & Planning agent** — branch `feat/insights-agent`
+- [x] **4. Insights & Planning agent** — branch `feat/insights-agent`
 - [ ] **5. Promotions agent** — branch `feat/promotions-agent`
 - [ ] **6. Remaining spec items** (suppliers page, agent limits editing, P&L, What-if, prep sheets)
 
@@ -70,3 +70,20 @@ Mocked:
 - The Python forecast service is unused.
 
 Next: Insights & Planning agent (milestone 4).
+
+## 4. Insights & Planning agent
+
+Done:
+
+- Daily Inngest run at 5:30 America/Detroit, plus **Run now** on Insights (inline when Inngest isn't running).
+- Detectors, all in code: low stock vs the next two days of forecast, expiring stock with dollars at risk, waste by item, count variance, supplier price rises, food-cost % drift after a price rise.
+- Claude rewrites the sentences and the order when `ANTHROPIC_API_KEY` is set. Without it, the detector's sentences stay. Dollar amounts are never taken from the model.
+- Take action: add to the next draft, lower par, transfer (owner approval, then the stock moves), or hand a special to Promotions (nothing is sent).
+- Count, Inventory, Waste Radar, Insights and the Home brief read the API. Count accepts a typed line such as "2 heads romaine, spoiled". The camera viewfinder stays simulated.
+
+Mocked:
+
+- No Claude key: deterministic sentences.
+- Promotions does not draft the special yet. The handoff is an agent-action record.
+
+Next: Promotions agent (milestone 5).
