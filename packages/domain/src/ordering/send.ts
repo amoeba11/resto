@@ -20,6 +20,7 @@ import { audit, logAgentAction } from "../audit";
 import { nowOf, ORDERING_AGENT, type ServiceContext } from "../context";
 import { shortDate } from "../dates";
 import { notFound } from "../errors";
+import { sentEmailDetails } from "../messages";
 import { CHANNEL_LABELS, qtyLabel, usd } from "../text";
 import { evaluateOrderLimits, reviewOrder } from "./draft";
 
@@ -58,6 +59,16 @@ export function orderMessage(input: {
     items,
     "Please reply to confirm quantities, prices and delivery time. Thank you!",
   ].join("\n");
+}
+
+/** Carries the order reference, so replies and invoices can be matched even outside the thread. */
+export function orderEmailSubject(input: {
+  reference: string;
+  orgName: string;
+  outletName: string;
+  deliveryDate: string;
+}): string {
+  return `Order ${input.reference} · ${input.orgName} ${input.outletName} · delivery ${shortDate(input.deliveryDate)}`;
 }
 
 export async function sendOrder(
@@ -137,7 +148,21 @@ export async function sendOrder(
     supplier.preferredChannel === "email" ? supplier.email : (supplier.whatsapp ?? supplier.phone);
   if (!to) throw notFound(`Contact for supplier`, supplier.id);
 
-  const sent = await messenger.send({ to, channel: supplier.preferredChannel, body });
+  const emailSubject =
+    supplier.preferredChannel === "email"
+      ? orderEmailSubject({
+          reference,
+          orgName: org.name,
+          outletName: outlet.name,
+          deliveryDate: order.deliveryDate,
+        })
+      : undefined;
+  const sent = await messenger.send({
+    to,
+    channel: supplier.preferredChannel,
+    body,
+    subject: emailSubject,
+  });
 
   return db.transaction(async (tx) => {
     const [message] = await tx
@@ -151,6 +176,7 @@ export async function sendOrder(
         body,
         externalId: sent.externalId,
         provider: sent.provider,
+        ...sentEmailDetails(sent, emailSubject),
       })
       .returning({ id: supplierMessages.id });
     await tx

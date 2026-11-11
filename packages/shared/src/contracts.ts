@@ -71,15 +71,31 @@ export type InvoiceExtractionLine = z.infer<typeof invoiceLineSchema>;
 // ---------------------------------------------------------------------------
 // Adapter ports. Each has a real implementation and a mock used when keys are not set.
 
+export type MessageAttachment = {
+  filename: string;
+  contentType: string;
+  data: Uint8Array;
+};
+
 export type OutboundMessage = {
   to: string;
   channel: SupplierChannel;
   body: string;
+  /** Email only. */
+  subject?: string;
+  /** Email only: continue an existing conversation instead of starting a new one. */
+  thread?: { threadId?: string | null; inReplyTo?: string | null };
+  /** Email only. */
+  attachments?: MessageAttachment[];
 };
 
 export type SentMessage = {
   provider: string;
   externalId: string;
+  /** Email: the provider's conversation id, so replies and follow-ups stay in one thread. */
+  threadId?: string;
+  /** Email: the RFC 5322 Message-ID header, for In-Reply-To on the next message. */
+  internetMessageId?: string;
 };
 
 export interface SupplierMessenger {

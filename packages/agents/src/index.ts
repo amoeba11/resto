@@ -1,4 +1,5 @@
 export * from "./llm";
+export * from "./mailbox";
 export * from "./parse/supplier-reply";
 export * from "./parse/invoice";
 export * from "./workflows/ordering";

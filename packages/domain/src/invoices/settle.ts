@@ -23,6 +23,7 @@ import { audit, logAgentAction } from "../audit";
 import { nowOf, ORDERING_AGENT, type ServiceContext } from "../context";
 import { invariant, notFound } from "../errors";
 import { shortDate } from "../dates";
+import { emailThreadFor, sentEmailDetails } from "../messages";
 import { usd } from "../text";
 
 async function loadInvoice(ctx: ServiceContext, invoiceId: string) {
@@ -237,7 +238,19 @@ export async function sendCreditRequest(
   const to =
     supplier.preferredChannel === "email" ? supplier.email : (supplier.whatsapp ?? supplier.phone);
   if (!to) throw notFound("Contact for supplier", supplier.id);
-  const sent = await messenger.send({ to, channel: supplier.preferredChannel, body });
+  const email = supplier.preferredChannel === "email";
+  const thread = email ? await emailThreadFor(ctx, invoice.poId) : null;
+  const emailSubject = email
+    ? (thread?.subject ??
+      `Credit request${invoice.number ? ` · invoice ${invoice.number}` : ""} · ${supplier.name}`)
+    : undefined;
+  const sent = await messenger.send({
+    to,
+    channel: supplier.preferredChannel,
+    body,
+    subject: emailSubject,
+    thread: thread ?? undefined,
+  });
 
   await ctx.db.transaction(async (tx) => {
     await tx.insert(supplierMessages).values({
@@ -249,6 +262,7 @@ export async function sendCreditRequest(
       body,
       provider: sent.provider,
       externalId: sent.externalId,
+      ...sentEmailDetails(sent, emailSubject),
     });
     await tx
       .update(invoices)

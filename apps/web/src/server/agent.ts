@@ -3,16 +3,25 @@ import {
   createOrderingFunctions,
   inngest,
   InlineStep,
+  supplierMessengerFor,
   type AgentDeps,
 } from "@resto/agents";
 import { getDb } from "@resto/db";
-import { accountingFromEnv, messengerFromEnv } from "@resto/integrations";
+import {
+  accountingFromEnv,
+  gmailConfigFromEnv,
+  messengerFromEnv,
+  type GmailConfig,
+} from "@resto/integrations";
+
+let gmail: GmailConfig | null | undefined;
 
 export const agentDeps: AgentDeps = {
   db: async () => (await getDb()).db,
-  messenger: () => messengerFromEnv(),
+  messenger: (orgId) => supplierMessengerFor(agentDeps, orgId, messengerFromEnv()),
   accounting: () => accountingFromEnv(),
   claude: () => claudeFromEnv(),
+  gmail: () => (gmail === undefined ? (gmail = gmailConfigFromEnv()) : gmail),
 };
 
 export const orderingFunctions = createOrderingFunctions(agentDeps);

@@ -5,6 +5,7 @@
  * as they arrive over JSON (strings). Queries poll so agent work shows up without a refresh.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { mailboxStatus } from "@resto/agents";
 import type {
   getInvoice,
   getOrder,
@@ -32,9 +33,11 @@ export type InvoiceDetail = Json<Awaited<ReturnType<typeof getInvoice>>>;
 export type AgentAction = Json<Awaited<ReturnType<typeof listAgentActions>>[number]>;
 export type Integrations = {
   messaging: "connected" | "mock";
+  email: "gmail" | "mock";
   accounting: "connected" | "mock";
   claude: "connected" | "mock";
 };
+export type Mailbox = Awaited<ReturnType<typeof mailboxStatus>>;
 
 export class ApiError extends Error {
   constructor(
@@ -150,13 +153,28 @@ export const useIntegrations = () =>
     staleTime: 60_000,
   });
 
+export const useMailbox = () =>
+  useQuery({
+    queryKey: ["mailbox"],
+    queryFn: () => api<Mailbox>("/api/integrations/gmail"),
+    refetchInterval: 30_000,
+  });
+
 // ---------------------------------------------------------------------------
 // Mutations. Each refreshes everything the agent might have touched.
 
 function useRefreshAll() {
   const client = useQueryClient();
   return () => {
-    for (const key of ["orders", "order", "approvals", "invoices", "invoice", "activity"]) {
+    for (const key of [
+      "orders",
+      "order",
+      "approvals",
+      "invoices",
+      "invoice",
+      "activity",
+      "mailbox",
+    ]) {
       void client.invalidateQueries({ queryKey: [key] });
     }
   };
@@ -220,6 +238,16 @@ export const useCheckIn = () =>
         },
       ),
   );
+
+export type MailCheck = {
+  agent: string;
+  result: { checked: number; fromSuppliers: number; invoices: string[]; errors: string[] } | null;
+};
+export const useCheckMail = () =>
+  useAction(() => api<MailCheck>("/api/integrations/gmail/sync", { method: "POST" }));
+
+export const useDisconnectGmail = () =>
+  useAction(() => api<Mailbox>("/api/integrations/gmail", { method: "DELETE" }));
 
 export const useSupplierReply = () =>
   useAction((input: { supplierId: string; body: string }) =>

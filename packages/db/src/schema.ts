@@ -108,6 +108,11 @@ export type OrderFlag = {
 
 export type GuardrailReasonJson = { code: string; message: string };
 
+export type MessageAttachmentMeta = { filename: string; contentType: string; size: number };
+
+export type MailboxProvider = "gmail";
+export type MailboxStatus = "active" | "error" | "disconnected";
+
 export type DeliveryChecklist = {
   countedAgainstOrder: boolean;
   temperaturesOk: boolean;
@@ -381,11 +386,53 @@ export const supplierMessages = pgTable(
     /** Structured reading of an inbound message (status, quantities, prices, ETA). */
     parsed: jsonb("parsed"),
     externalId: text("external_id"),
-    /** Which adapter carried it: "twilio", "mock", ... */
+    /** Which adapter carried it: "twilio", "gmail", "mock", ... */
     provider: text("provider"),
+    /** Email: subject line and the provider's conversation id. */
+    subject: text("subject"),
+    threadId: text("thread_id"),
+    /** Email: Message-ID header, used for In-Reply-To when the agent answers in the same thread. */
+    internetMessageId: text("internet_message_id"),
+    attachments: jsonb("attachments").$type<MessageAttachmentMeta[]>().notNull().default([]),
     createdAt: createdAt(),
   },
-  (t) => [index("supplier_messages_supplier_idx").on(t.supplierId, t.createdAt)],
+  (t) => [
+    index("supplier_messages_supplier_idx").on(t.supplierId, t.createdAt),
+    index("supplier_messages_thread_idx").on(t.orgId, t.threadId),
+    index("supplier_messages_external_idx").on(t.orgId, t.provider, t.externalId),
+  ],
+);
+
+/**
+ * A mailbox the owner connected (Gmail today) so the Ordering agent can email suppliers from the
+ * restaurant's own address and read their replies and invoices. Tokens are encrypted at rest.
+ */
+export const mailboxConnections = pgTable(
+  "mailbox_connections",
+  {
+    id: id("mbx"),
+    orgId: orgId(),
+    provider: text("provider").$type<MailboxProvider>().notNull(),
+    emailAddress: text("email_address").notNull(),
+    status: text("status").$type<MailboxStatus>().notNull().default("active"),
+    refreshToken: text("refresh_token").notNull(),
+    accessToken: text("access_token"),
+    accessTokenExpiresAt: ts("access_token_expires_at"),
+    scopes: text("scopes").notNull().default(""),
+    /** Gmail history id up to which mail has been read. */
+    syncCursor: text("sync_cursor"),
+    /** When the provider stops pushing new-mail notifications unless renewed. */
+    watchExpiresAt: ts("watch_expires_at"),
+    lastSyncedAt: ts("last_synced_at"),
+    lastError: text("last_error"),
+    connectedBy: text("connected_by"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("mailbox_connections_org_provider_uq").on(t.orgId, t.provider),
+    index("mailbox_connections_address_idx").on(t.emailAddress),
+  ],
 );
 
 // ---------------------------------------------------------------------------

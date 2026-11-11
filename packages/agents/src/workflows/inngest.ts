@@ -4,6 +4,7 @@
  * Local dev: `pnpm dev` and `pnpm dev:inngest`.
  */
 import { Inngest } from "inngest";
+import { mailboxSyncHandler, pollMailboxesHandler, renewMailboxWatches } from "../mailbox";
 import {
   EVENTS,
   invoiceHandler,
@@ -18,6 +19,12 @@ export const inngest = new Inngest({ id: "resto" });
 
 /** 5:00 in the morning, before the first deliveries and prep. */
 export const DAILY_ORDERING_CRON = "TZ=America/Detroit 0 5 * * *";
+
+/**
+ * How often connected mailboxes are checked for new mail. Every minute is fine on the local dev
+ * server; on Inngest Cloud's free tier it is ~43k runs a month, so use push or a longer interval.
+ */
+export const GMAIL_POLL_CRON = "* * * * *";
 
 export function createOrderingFunctions(deps: AgentDeps) {
   const asStep = (step: unknown) => step as Step;
@@ -72,5 +79,47 @@ export function createOrderingFunctions(deps: AgentDeps) {
       invoiceHandler(deps, event.data as { orgId: string; invoiceId: string }, asStep(step)),
   );
 
-  return [dailyRun, orderLifecycle, supplierMessages, invoices];
+  const mailboxSync = inngest.createFunction(
+    {
+      id: "ordering-mailbox-sync",
+      name: "Ordering agent: read new supplier email",
+      triggers: [{ event: EVENTS.mailboxChanged }],
+      concurrency: { key: "event.data.orgId", limit: 1 },
+    },
+    async ({ event, step }) =>
+      mailboxSyncHandler(deps, event.data as { orgId: string }, asStep(step)),
+  );
+
+  const mailboxPoll = inngest.createFunction(
+    {
+      id: "ordering-mailbox-poll",
+      name: "Ordering agent: check connected mailboxes",
+      triggers: [{ cron: process.env.GMAIL_POLL_CRON || GMAIL_POLL_CRON }],
+    },
+    async ({ step }) => pollMailboxesHandler(deps, asStep(step)),
+  );
+
+  const mailboxWatch = inngest.createFunction(
+    {
+      id: "ordering-mailbox-watch-renewal",
+      name: "Ordering agent: keep Gmail notifications on",
+      triggers: [{ cron: "TZ=America/Detroit 0 4 * * *" }],
+    },
+    async ({ step }) => step.run("renew-watches", () => renewMailboxWatches(deps)),
+  );
+
+  let gmailOn = false;
+  try {
+    gmailOn = Boolean(deps.gmail?.());
+  } catch (error) {
+    console.warn(`[resto] Gmail is misconfigured: ${(error as Error).message}`);
+  }
+  return [
+    dailyRun,
+    orderLifecycle,
+    supplierMessages,
+    invoices,
+    mailboxSync,
+    ...(gmailOn ? [mailboxPoll, mailboxWatch] : []),
+  ];
 }

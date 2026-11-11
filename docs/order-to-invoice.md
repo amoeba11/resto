@@ -61,8 +61,8 @@ Deli orders, not Roadhouse ones or credit requests.
 | `packages/db`           | Drizzle schema, migrations, demo seed. PGlite locally, Postgres/Supabase with `DATABASE_URL`.           |
 | `packages/guardrails`   | Hard limits in code: spend caps, approved suppliers, price-rise threshold, supplier minimum, send gate. |
 | `packages/domain`       | Steps 5.1–5.8 as services, approvals with undo, read models. Every step writes the audit log.           |
-| `packages/integrations` | Twilio WhatsApp/SMS, webhook signature checks, mock messenger and accounting.                           |
-| `packages/agents`       | Claude parsing of replies and invoices (with rule-based fallbacks) and the Inngest workflows.           |
+| `packages/integrations` | Twilio WhatsApp/SMS, Gmail (OAuth, send, read, push), webhook checks, mock messenger and accounting.    |
+| `packages/agents`       | Claude parsing of replies and invoices (with rule-based fallbacks), the mailbox sync, Inngest workflows. |
 | `apps/web/src/app/api`  | REST routes and webhooks.                                                                               |
 
 ## API
@@ -85,7 +85,13 @@ cookie) to act as Ana, the Deli outlet manager.
 | POST         | `/api/invoices/:id/credit-request`                                            | Send an approved credit request now, after the undo window                           |
 | GET          | `/api/agents/activity?agent=ordering`                                         | "Done for you" and the agent activity log                                            |
 | GET          | `/api/integrations/status`                                                    | Which integrations are live and which are mocked                                     |
+| GET/DELETE   | `/api/integrations/gmail`                                                     | The connected Gmail; DELETE disconnects and revokes access                           |
+| GET          | `/api/integrations/gmail/connect`                                             | Starts "Connect Gmail" (browser redirect to Google)                                  |
+| POST         | `/api/integrations/gmail/sync`                                                | Read new supplier email now                                                          |
+| GET          | `/api/suppliers`                                                              | Suppliers with contact details and preferred channel                                 |
+| PATCH        | `/api/suppliers/:id` `{ email?, phone?, whatsapp?, preferredChannel? }`       | Change where and how the agent contacts a supplier                                   |
 | POST         | `/api/webhooks/twilio`                                                        | Inbound WhatsApp/SMS from suppliers (signature checked)                              |
+| POST         | `/api/webhooks/gmail`                                                         | Gmail push through Pub/Sub (Google-signed token checked)                             |
 | POST         | `/api/dev/supplier-reply` `{ supplierId, body }`                              | Pretend a supplier replied (mock messaging only)                                     |
 | GET/POST/PUT | `/api/inngest`                                                                | Inngest's endpoint for the agent workflows                                           |
 
@@ -97,6 +103,11 @@ Each integration switches on when its keys are set (see `.env.example`):
   rule-based reader handles common replies and invoice text; photos and PDFs need Claude.
 - **WhatsApp/SMS** (`TWILIO_*`): sends orders and credit requests. Without it, messages go to a
   mock outbox. Point the Twilio sender's inbound webhook at `/api/webhooks/twilio`.
+- **Email** (`GOOGLE_*`, `RESTO_ENCRYPTION_KEY`): the owner connects their Gmail on the
+  Integrations page. Orders, follow-ups and credit requests to suppliers whose preferred channel
+  is email go out from that address, in one thread per order. Supplier replies and emailed
+  invoices (PDF, photo, or invoice text) come back into 5.4 and 5.6; other mail is ignored and
+  never stored. Without Gmail, email goes to the mock outbox. Setup: `docs/gmail-setup.md`.
 - **Accounting**: bills post to a mock ledger until QuickBooks/Xero OAuth lands with the
   Integrations page.
 - **Database** (`DATABASE_URL`): Supabase Postgres in place of the local PGlite database. Run
@@ -107,5 +118,7 @@ Each integration switches on when its keys are set (see `.env.example`):
 - Supabase Auth and row-level security (requests act on the demo organisation).
 - Home, Approvals, Orders, the Order page and Invoices run on live data. The other screens still
   use the prototype's fixture data.
-- Voice calls to suppliers (the spec's open question; this starts with WhatsApp).
+- Voice calls to suppliers (the spec's open question; this starts with WhatsApp and email).
+- Outlook / Microsoft 365 mailboxes (Gmail only), and WhatsApp template messages for writing to
+  suppliers outside WhatsApp's 24-hour window.
 - The forecast service: 5.1 reads the `forecasts` table, which the seed fills for now.

@@ -5,6 +5,7 @@ import { Sidebar } from "@/components/sidebar";
 import { AskResto, CommandPalette, SidePanel } from "@/components/overlays";
 import { useResto } from "@/components/resto-provider";
 import { useApprovals } from "@/lib/api";
+import { MailboxPoller } from "@/screens/live/integrations";
 
 const anaRoutes = [
   "home",
@@ -74,6 +75,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       />
       <main className="app-main">{children}</main>
       {s.panel && <SidePanel panel={s.panel} close={() => s.setPanel(null)} showToast={s.showToast} />}
+      <MailboxPoller />
       {s.palette && <CommandPalette navigate={navigate} close={() => setPalette(false)} />}
       {s.askOpen && <AskResto close={() => s.setAskOpen(false)} showToast={s.showToast} />}
       {s.toast && (

@@ -1,8 +1,10 @@
 import type { AccountingSystem, SupplierMessenger } from "@resto/shared";
 import { MockAccounting } from "./accounting";
+import { gmailConfigFromEnv } from "./gmail";
 import { MockMessenger, TwilioMessenger } from "./messaging";
 
 export * from "./accounting";
+export * from "./gmail";
 export * from "./messaging";
 
 type Env = Record<string, string | undefined>;
@@ -21,6 +23,11 @@ export function messengerFromEnv(env: Env = process.env): SupplierMessenger {
       smsFrom: TWILIO_SMS_FROM || undefined,
     });
   }
+  return mockMessengerShared();
+}
+
+/** The one mock outbox shared by every channel in this process, so the demo shows all messages. */
+export function mockMessengerShared(): MockMessenger {
   mockMessenger ??= new MockMessenger();
   return mockMessenger;
 }
@@ -35,6 +42,7 @@ export function integrationModes(env: Env = process.env) {
   return {
     messaging:
       messengerFromEnv(env).provider === "twilio" ? ("connected" as const) : ("mock" as const),
+    email: gmailConfigFromEnv(env) ? ("gmail" as const) : ("mock" as const),
     accounting: "mock" as const,
     claude: env.ANTHROPIC_API_KEY ? ("connected" as const) : ("mock" as const),
   };

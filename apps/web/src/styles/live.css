@@ -350,3 +350,13 @@
 .toggle.open > button > .tag {
   transform: none;
 }
+
+.integration-grid article > .integration-actions {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 6px;
+}
+
+.integration-actions .app-button {
+  flex: 1;
+}

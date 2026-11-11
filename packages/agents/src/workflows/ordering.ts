@@ -19,19 +19,24 @@ import {
 import {
   draftCreditRequest,
   draftOrders,
+  emailThreadFor,
   findOrderForReply,
   findSupplierByAddress,
   flagOrder,
   latestApprovalFor,
   matchInvoice,
+  orderForEmailThread,
   postBill,
   recordFollowUp,
   recordSupplierReply,
   reviewOrder,
   sendCreditRequest,
   sendOrder,
+  sentEmailDetails,
+  type EmailDetails,
   type ServiceContext,
 } from "@resto/domain";
+import type { GmailConfig } from "@resto/integrations";
 import {
   orderReference,
   type AccountingSystem,
@@ -44,10 +49,15 @@ import { parseSupplierReply } from "../parse/supplier-reply";
 
 export type AgentDeps = {
   db: () => Promise<Db>;
-  messenger: () => SupplierMessenger;
+  /** The organisation's messenger: its connected Gmail for email, Twilio or the mock for chat. */
+  messenger: (orgId: string) => SupplierMessenger;
   accounting: () => AccountingSystem;
   claude: () => ClaudeClient | null;
   now?: () => Date;
+  /** Gmail settings; null (or unset) runs email on the mock. */
+  gmail?: () => GmailConfig | null;
+  /** Google API transport, replaced in tests. */
+  fetch?: typeof fetch;
 };
 
 /** The parts of Inngest's step tools these workflows use. Results pass through JSON. */
@@ -76,6 +86,7 @@ export const EVENTS = {
   replyRecorded: "resto/po.reply.recorded",
   deliveryChecked: "resto/delivery.checked",
   invoiceReceived: "resto/invoice.received",
+  mailboxChanged: "resto/mailbox.changed",
 } as const;
 
 /** How long the agent waits before chasing an unconfirmed order, then before flagging it. */
@@ -179,7 +190,9 @@ export async function orderLifecycleHandler(
     if (approvalId && !(await waitForDecision(step, ctx, approvalId, round))) {
       return { outcome: "no_decision" as const, approvalId };
     }
-    const result = await run(step, `send-${round}`, () => sendOrder(ctx, poId, deps.messenger()));
+    const result = await run(step, `send-${round}`, () =>
+      sendOrder(ctx, poId, deps.messenger(ctx.orgId)),
+    );
     if (result.sent) {
       sent = true;
       break;
@@ -253,7 +266,7 @@ export async function reviewAndSendNow(deps: AgentDeps, data: { orgId: string; p
   const review = order?.status === "drafted" ? await reviewOrder(ctx, data.poId) : null;
   if (review?.decision === "needs_approval")
     return { outcome: "awaiting_approval" as const, approvalId: review.approvalId };
-  const sent = await sendOrder(ctx, data.poId, deps.messenger());
+  const sent = await sendOrder(ctx, data.poId, deps.messenger(ctx.orgId));
   return sent.sent ? { outcome: "sent" as const } : { outcome: sent.reason };
 }
 
@@ -268,15 +281,22 @@ async function sendFollowUp(deps: AgentDeps, ctx: ServiceContext, poId: string) 
   const body = `${supplier.contactName ? `Hi ${supplier.contactName}` : "Hi"}, just checking you got order ${orderReference(
     poId,
   )} for ${order.deliveryDate}. Could you confirm quantities and delivery time? Thanks!`;
-  const to = supplier.whatsapp ?? supplier.phone;
+  const channel = order.channel ?? supplier.preferredChannel;
+  const to = channel === "email" ? supplier.email : (supplier.whatsapp ?? supplier.phone);
   if (!to) return { sent: false };
-  const messenger = deps.messenger();
-  const sent = await messenger.send({
-    to,
-    channel: order.channel ?? supplier.preferredChannel,
+  const thread = channel === "email" ? await emailThreadFor(ctx, poId) : null;
+  const subject =
+    channel === "email" ? (thread?.subject ?? `Order ${orderReference(poId)}`) : undefined;
+  const sent = await deps
+    .messenger(ctx.orgId)
+    .send({ to, channel, body, subject, thread: thread ?? undefined });
+  await recordFollowUp(ctx, {
+    poId,
     body,
+    provider: sent.provider,
+    externalId: sent.externalId,
+    email: sentEmailDetails(sent, subject),
   });
-  await recordFollowUp(ctx, { poId, body, provider: sent.provider, externalId: sent.externalId });
   return { sent: true };
 }
 
@@ -292,12 +312,22 @@ export async function receiveSupplierMessage(
     channel: SupplierChannel;
     provider: string;
     externalId?: string;
+    /** Email only: subject, thread and attachment details, stored with the message. */
+    email?: EmailDetails;
   },
 ) {
   const ctx = await contextFor(deps, data.orgId);
   const supplier = await findSupplierByAddress(ctx, data.from);
   if (!supplier) return { matched: false as const };
-  const order = await findOrderForReply(ctx, supplier.id, data.body);
+  const order =
+    (data.email?.threadId
+      ? await orderForEmailThread(ctx, supplier.id, data.email.threadId)
+      : null) ??
+    (await findOrderForReply(
+      ctx,
+      supplier.id,
+      [data.email?.subject, data.body].filter(Boolean).join("\n"),
+    ));
   const lines = order ? await ctx.db.select().from(poLines).where(eq(poLines.poId, order.id)) : [];
   const { reply, parser } = await parseSupplierReply(
     data.body,
@@ -323,6 +353,7 @@ export async function receiveSupplierMessage(
     channel: data.channel,
     externalId: data.externalId,
     poId: order?.id,
+    email: data.email,
   });
   return { matched: true as const, ...result, parser };
 }
@@ -397,7 +428,7 @@ export async function invoiceHandler(
       return { outcome: "no_decision" as const, approvalId: result.approvalId };
     }
     const sent = await run(step, `send-credit-request-${round}`, () =>
-      sendCreditRequest(ctx, data.invoiceId, deps.messenger()),
+      sendCreditRequest(ctx, data.invoiceId, deps.messenger(ctx.orgId)),
     );
     if (sent.sent || sent.reason === "already_sent")
       return { outcome: "credit_requested" as const };

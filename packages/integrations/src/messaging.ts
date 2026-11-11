@@ -2,7 +2,12 @@
  * Supplier messaging: WhatsApp and SMS through Twilio, or a mock outbox when Twilio keys are not set.
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { OutboundMessage, SentMessage, SupplierMessenger } from "@resto/shared";
+import type {
+  OutboundMessage,
+  SentMessage,
+  SupplierChannel,
+  SupplierMessenger,
+} from "@resto/shared";
 
 type Fetch = typeof fetch;
 
@@ -65,10 +70,35 @@ export class MockMessenger implements SupplierMessenger {
   readonly provider = "mock";
   readonly outbox: (OutboundMessage & SentMessage & { at: Date })[] = [];
 
+  constructor(
+    private readonly channels: readonly SupplierChannel[] = ["whatsapp", "sms", "email"],
+  ) {}
+
   async send(message: OutboundMessage): Promise<SentMessage> {
-    const sent = { provider: this.provider, externalId: `mock_msg_${this.outbox.length + 1}` };
+    if (!this.channels.includes(message.channel)) {
+      throw new Error(`The mock messenger doesn't handle ${message.channel} messages`);
+    }
+    const n = this.outbox.length + 1;
+    const sent: SentMessage = { provider: this.provider, externalId: `mock_msg_${n}` };
+    if (message.channel === "email") {
+      sent.threadId = message.thread?.threadId ?? `mock_thread_${n}`;
+      sent.internetMessageId = `<mock_msg_${n}@resto.test>`;
+    }
     this.outbox.push({ ...message, ...sent, at: new Date() });
     return sent;
+  }
+}
+
+/** Sends each message through the adapter for its channel: Twilio for chat, Gmail for email. */
+export class ChannelRouter implements SupplierMessenger {
+  readonly provider = "router";
+
+  constructor(private readonly routes: Partial<Record<SupplierChannel, SupplierMessenger>>) {}
+
+  async send(message: OutboundMessage): Promise<SentMessage> {
+    const target = this.routes[message.channel];
+    if (!target) throw new Error(`No adapter is set up for ${message.channel} messages`);
+    return target.send(message);
   }
 }
 

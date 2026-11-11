@@ -28,6 +28,7 @@ import { audit, logAgentAction } from "../audit";
 import { nowOf, ORDERING_AGENT, type ServiceContext } from "../context";
 import { notFound } from "../errors";
 import { loadOrderingLimits } from "../limits";
+import type { EmailDetails } from "../messages";
 import { bestMatch, qtyLabel, round2, usd } from "../text";
 
 const OPEN_FOR_REPLIES: OrderStatus[] = ["sent", "confirmed", "out_for_delivery"];
@@ -90,6 +91,7 @@ export async function recordSupplierReply(
     poId?: string;
     /** Which parser produced `parsed`, kept in the audit trail. */
     parser?: string;
+    email?: EmailDetails;
   },
 ): Promise<ReplyResult> {
   const { db, orgId } = ctx;
@@ -133,6 +135,7 @@ export async function recordSupplierReply(
         parsed: input.parsed,
         externalId: input.externalId ?? null,
         provider: input.provider,
+        ...input.email,
       })
       .returning({ id: supplierMessages.id });
 
@@ -332,7 +335,7 @@ export async function recordSupplierReply(
 /** Records a follow-up the agent sent (e.g. chasing a missing confirmation). */
 export async function recordFollowUp(
   ctx: ServiceContext,
-  input: { poId: string; body: string; provider: string; externalId: string },
+  input: { poId: string; body: string; provider: string; externalId: string; email?: EmailDetails },
 ): Promise<void> {
   const { db, orgId } = ctx;
   const [order] = await db
@@ -351,6 +354,7 @@ export async function recordFollowUp(
       body: input.body,
       provider: input.provider,
       externalId: input.externalId,
+      ...input.email,
     });
     await logAgentAction(tx, orgId, {
       agent: "ordering",

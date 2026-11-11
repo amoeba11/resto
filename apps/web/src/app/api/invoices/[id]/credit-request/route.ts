@@ -1,5 +1,5 @@
 import { sendCreditRequest } from "@resto/domain";
-import { messengerFromEnv } from "@resto/integrations";
+import { agentDeps } from "@/server/agent";
 import { serviceContext } from "@/server/context";
 import { route } from "@/server/http";
 
@@ -10,7 +10,8 @@ import { route } from "@/server/http";
 export const POST = route(
   async (_request: Request, ctx: RouteContext<"/api/invoices/[id]/credit-request">) => {
     const { id } = await ctx.params;
-    const result = await sendCreditRequest(await serviceContext(), id, messengerFromEnv());
+    const service = await serviceContext();
+    const result = await sendCreditRequest(service, id, agentDeps.messenger(service.orgId));
     return Response.json(result, { status: result.sent ? 200 : 409 });
   },
 );
