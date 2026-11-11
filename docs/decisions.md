@@ -96,5 +96,4 @@ Newest first.
   Opt-in, the weekly message cap, quiet hours (9pm–9am Detroit), and weekly buyers are enforced
   in `screenRecipient`, not in the prompt.
 
-- **The promotions limit row is enabled**, with one message per guest per week. It had been off
-  while the agent did not exist.
+- **Supplier reliability is blank until a delivery is checked.** A percentage from no orders would look like a perfect score. The price sparkline still comes from price history, so Northbank shows the cod rise immediately.

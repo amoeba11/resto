@@ -578,18 +578,37 @@ export function StatusTimeline({
   )
 }
 
+function averageReliability(rows: { reliability: number | null }[]) {
+  const scored = rows.filter((row) => row.reliability != null)
+  if (!scored.length) return "—"
+  return `${Math.round(scored.reduce((sum, row) => sum + (row.reliability ?? 0), 0) / scored.length)}%`
+}
+
 export function SuppliersPage({
   selectedOutlet,
   navigate,
   openPanel,
+  directory,
 }: {
   selectedOutlet: string
   navigate: (r: string) => void
   openPanel: (p: Panel) => void
+  directory?: {
+    id: string
+    name: string
+    category: string
+    outlets: string[]
+    reliability: number | null
+    trend: number[]
+    lead: string
+    lastOrder: string | null
+    contact: string
+  }[]
 }) {
   const [view, setView] = useState("Table")
   const [search, setSearch] = useState("")
-  const rows = suppliers.filter(
+  const source = directory ?? suppliers
+  const rows = source.filter(
     (s) =>
       (selectedOutlet === "all" || s.outlets.includes(selectedOutlet)) &&
       s.name.toLowerCase().includes(search.toLowerCase()),
@@ -617,8 +636,8 @@ export function SuppliersPage({
       </PageHeader>
       <Properties
         items={[
-          ["Active suppliers", suppliers.length],
-          ["Avg. reliability", "95.6%"],
+          ["Active suppliers", source.length],
+          ["Avg. reliability", averageReliability(source)],
           ["Price alerts", <Tag tone="orange">2</Tag>],
         ]}
       />
@@ -675,10 +694,10 @@ export function SuppliersPage({
                   ? "Both"
                   : `${supplier.outlets.length} outlets`}
               </span>
-              <span>{supplier.reliability}%</span>
+              <span>{supplier.reliability == null ? "—" : `${supplier.reliability}%`}</span>
               <Sparkline values={supplier.trend} />
               <span>{supplier.lead}</span>
-              <span>{supplier.lastOrder}</span>
+              <span>{supplier.lastOrder ?? "—"}</span>
             </button>
           ))}
         </div>
@@ -700,15 +719,49 @@ export function SupplierPage({
   openPanel,
   showToast,
   orders,
+  profile,
 }: {
   id: string
   navigate: (r: string) => void
   openPanel: (p: Panel) => void
   showToast: (t: string) => void
   orders: typeof initialOrders
+  profile?: {
+    name: string
+    category: string
+    reliability: number | null
+    lead: string
+    contact: string
+    outlets: string[]
+    trend: number[]
+    priceNote: string
+    reliabilityNote: string
+    messages: { id: string; direction: string; channel: string; body: string; at: string }[]
+    orders: { id: string; outletId: string; status: string; total: number; date: string }[]
+  }
 }) {
-  const supplier = suppliers.find((s) => s.id === id) || suppliers[0]
-  const supplierOrders = orders.filter((o) => o.supplierId === supplier.id)
+  const supplier = profile
+    ? {
+        id,
+        name: profile.name,
+        category: profile.category,
+        reliability: profile.reliability ?? 0,
+        lead: profile.lead,
+        contact: profile.contact,
+        outlets: profile.outlets,
+        trend: profile.trend,
+      }
+    : suppliers.find((s) => s.id === id) || suppliers[0]
+  const supplierOrders = profile
+    ? profile.orders.map((order) => ({
+        id: order.id,
+        date: order.date,
+        outlet: order.outletId,
+        status: order.status as OrderStatus,
+        value: order.total,
+        supplierId: id,
+      }))
+    : orders.filter((o) => o.supplierId === supplier.id)
   return (
     <PageContainer>
       <PageHeader
@@ -762,8 +815,9 @@ export function SupplierPage({
         <div>
           <h2>Supplier health</h2>
           <AgentCallout>
-            Prices are up 8.4% over 90 days. Reliability remains above your 92%
-            target.
+            {profile
+              ? `${profile.priceNote} ${profile.reliabilityNote}`
+              : "Prices are up 8.4% over 90 days. Reliability remains above your 92% target."}
           </AgentCallout>
         </div>
       </section>
@@ -789,20 +843,32 @@ export function SupplierPage({
       </section>
       <section className="conversation full-log">
         <h2>Conversation log</h2>
-        <div className="message">
-          <small>✦ Resto · WhatsApp · Today 9:02 AM</small>
-          <p>
-            Confirming today’s order and delivery window. Please reply with any
-            substitutions.
-          </p>
-        </div>
-        <div className="message reply">
-          <small>{supplier.name} · Today 9:08 AM</small>
-          <p>
-            Order confirmed. Driver is scheduled and we’ll message again when
-            they leave.
-          </p>
-        </div>
+        {profile ? (
+          profile.messages.length ? (
+            profile.messages.map((message) => (
+              <div className={message.direction === "in" ? "message reply" : "message"} key={message.id}>
+                <small>
+                  {message.direction === "in" ? supplier.name : "Resto"} · {message.channel}
+                  {message.at ? ` · ${message.at.slice(0, 16).replace("T", " ")}` : ""}
+                </small>
+                <p>{message.body}</p>
+              </div>
+            ))
+          ) : (
+            <p>No messages yet.</p>
+          )
+        ) : (
+          <>
+            <div className="message">
+              <small>Resto · WhatsApp</small>
+              <p>Confirming today’s order and delivery window. Please reply with any substitutions.</p>
+            </div>
+            <div className="message reply">
+              <small>{supplier.name}</small>
+              <p>Order confirmed. Driver is scheduled and we’ll message again when they leave.</p>
+            </div>
+          </>
+        )}
         <AppButton onClick={() => showToast("Conversation exported")}>
           Export conversation
         </AppButton>

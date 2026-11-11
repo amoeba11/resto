@@ -471,3 +471,43 @@ export const useRunPromotions = () =>
 
 export const useSendCampaign = () =>
   useAction((id: string) => api<{ sent: number; blocked: number }>(`/api/campaigns/${id}/send`, { method: "POST" }));
+
+export const useSuppliers = () =>
+  useQuery({
+    queryKey: ["suppliers"],
+    queryFn: () =>
+      api<{
+        suppliers: {
+          id: string;
+          name: string;
+          category: string;
+          outlets: string[];
+          reliability: number | null;
+          trend: number[];
+          lead: string;
+          lastOrder: string | null;
+          contact: string;
+        }[];
+      }>("/api/suppliers").then((r) => r.suppliers),
+  });
+
+export const useSupplier = (id: string) =>
+  useQuery({
+    queryKey: ["supplier", id],
+    queryFn: () =>
+      api<{
+        supplier: {
+          name: string;
+          category: string;
+          reliability: number | null;
+          lead: string;
+          contact: string;
+          outlets: string[];
+          trend: number[];
+          priceNote: string;
+          reliabilityNote: string;
+          messages: { id: string; direction: string; channel: string; body: string; at: string }[];
+          orders: { id: string; outletId: string; status: string; total: number; date: string }[];
+        };
+      }>(`/api/suppliers/${id}`).then((r) => r.supplier),
+  });

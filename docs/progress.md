@@ -107,3 +107,13 @@ Mocked:
 - Claude wording. Twilio. No holdout results yet.
 
 Next: remaining spec pages if time (milestone 6).
+
+## 6. Suppliers page
+
+Done:
+
+- Suppliers and the supplier page read live data: outlets they supply, lead time, last order, a price trend from `supplier_price_history` (Northbank cod rises), reliability from filled order lines (blank until a delivery is checked), and the real conversation log.
+
+Not done yet:
+
+- Agents page limit editing, P&L from real data, What-if driver math, prep sheets.
