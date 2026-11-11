@@ -122,3 +122,5 @@ Each integration switches on when its keys are set (see `.env.example`):
 - Outlook / Microsoft 365 mailboxes (Gmail only), and WhatsApp template messages for writing to
   suppliers outside WhatsApp's 24-hour window.
 - The forecast service: 5.1 reads the `forecasts` table, which the seed fills for now.
+  Eight weeks of POS sales and recipes are in the database for the moving-average baseline
+  (see `docs/inventory-and-promotions.md`). That baseline does not replace these rows yet.

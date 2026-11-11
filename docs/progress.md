@@ -1,0 +1,37 @@
+# Progress
+
+Checklist for the inventory insights and promotions work. Each milestone is finished, verified
+(`pnpm lint`, `pnpm typecheck`, `pnpm test`), committed and pushed on its own branch before the
+next one starts. Demo path: `pnpm db:seed` with an empty `.env`.
+
+## Milestones
+
+- [x] **1. Inventory data foundation** — branch `feat/inventory-data`
+- [ ] **2. Spreadsheet integration** — branch `feat/spreadsheets`
+- [ ] **3. Forecast baseline** — branch `feat/forecast-baseline`
+- [ ] **4. Insights & Planning agent** — branch `feat/insights-agent`
+- [ ] **5. Promotions agent** — branch `feat/promotions-agent`
+- [ ] **6. Remaining spec items** (suppliers page, agent limits editing, P&L, What-if, prep sheets)
+
+## 1. Inventory data foundation
+
+Done:
+
+- Tables that were missing from D1, D2 and D4: `pos_orders`, `pos_order_items`, `waste_logs`,
+  `transfers`, `menu_items`, `recipes`, `recipe_lines`. Items, par (on `stock_levels`), stock
+  counts and forecasts were already there.
+- `supplier_price_history`, item shelf life and unit cost, `stock_levels.expires_on`, and
+  `stock_counts.expected_qty`.
+- Seed for Zingerman's Deli and Roadhouse, 8 weeks, safe to run twice. Patterns an agent can
+  find: pastrami on rye trending up, Roadhouse strawberries overstocked and expiring, romaine
+  the high-waste item, Northbank cod price rising, Roadhouse cheddar counts short of the book.
+- Migration `0003_inventory_sales_recipes`. Decisions in `docs/decisions.md`.
+
+Mocked / not wired yet:
+
+- No API and no screen reads this data. Count, Inventory, Waste and Insights still use fixtures.
+- Forecasts are still the original seeded rows. The ordering agent is unchanged.
+- No pending transfer approval. The two seeded transfers are already completed.
+- Strawberries are not sold on the menu; the low forecast is seeded directly.
+
+Next: spreadsheet import and export (milestone 2).

@@ -246,14 +246,14 @@ The fixture shapes are display-ready (for example `value: "$640"`, status `"Out 
 | Area | Status |
 |---|---|
 | Monorepo, tooling, CI | Done |
-| Front end: all 22 pages + detail pages, sidebar, ⌘K, Ask Resto shell, mobile layout | Done as a clickable prototype on fixture data |
-| Database schema, migrations, RLS, seed data | Not started |
-| Auth (Supabase) and role-based access | Not started; the sidebar role switcher is a demo control |
-| API route handlers and webhooks | Not started |
-| Approvals, guardrails, audit log | Not started |
-| Agents (Inngest workflows + Claude) | Not started |
-| Forecast service | Dependencies only |
-| Integrations (Square, Twilio/WhatsApp, QuickBooks) | Not started; mocks planned for the demo |
+| Front end: all 22 pages + detail pages, sidebar, ⌘K, Ask Resto shell, mobile layout | Done as a clickable prototype. Home, Approvals, Orders, the Order page and Invoices read the API. The rest still use fixture data |
+| Database schema, migrations, RLS, seed data | Ordering tables plus D1 sales, D2 waste and transfers, D4 recipes and menu, and supplier price history. Row-level security not started. Demo seed includes 8 weeks of sales, counts and waste |
+| Auth (Supabase) and role-based access | Not started; requests act as the demo organisation. The sidebar role switcher is a demo control |
+| API route handlers and webhooks | Ordering, approvals, invoices, suppliers, Gmail. Inventory and promotions routes not started |
+| Approvals, guardrails, audit log | Done for the ordering path (spend cap, approved suppliers, price rise, undo window) |
+| Agents (Inngest workflows + Claude) | Ordering agent done, with an inline fallback when Inngest is not running. Insights and Promotions not started |
+| Forecast service | Dependencies only. 5.1 reads the seeded `forecasts` table |
+| Integrations (Square, Twilio/WhatsApp, QuickBooks) | Gmail and Twilio when configured, mock otherwise. Accounting posts to a mock ledger |
 
 Parts of the front end are visual stand-ins that need real implementations, not just data: there is no login page; the camera count viewfinder, voice count and call recording are simulated; charts are static SVG drawn from fixture arrays; the side panel's Filter, Sort, New and Edit forms are generic placeholders; Ask Resto only shows a toast; and there is no PWA manifest or offline support yet.
 
