@@ -3,6 +3,13 @@
 Short notes on choices made while building, so a later pass can change them on purpose.
 Newest first.
 
+## 11 Nov 2026 — Remaining owner pages
+
+- **P&L stops at gross profit.** Revenue is POS subtotals. COGS is recipe quantity times the supplier price on the sale date. Logged waste is shown beside that and is not added again. Labor and operating expenses are not in the database, so net profit is not invented.
+- **What-if scales the last week.** Covers, recipe cost and food-cost % come from that P&L. The sliders multiply spend by covers and supplier price, and move food cost by a small amount per point of supplier or menu price. Saved scenarios stay in the browser.
+- **Prep is tomorrow's forecast.** Each line is the forecast quantity for the outlet, and "to prep" is what is still short of on hand. Stations are item categories. Checkboxes are not stored.
+- **Agent settings write the org-wide limit row.** Enabled, spend cap per order, and messages per week. Approved suppliers stay as seeded; editing that list from a text box was too easy to break the ordering demo.
+
 ## 11 Nov 2026 — Inventory data foundation
 
 - **Par stays on `stock_levels`.** The spec names a `par_levels` table. The ordering agent

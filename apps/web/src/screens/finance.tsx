@@ -5,6 +5,7 @@ import { initialOrders, invoices, outlets, staff, suppliers, timesheets as initi
 import { DatabaseHeader } from "@/components/database-header";
 import { PageHeader } from "@/components/page-header";
 import { type Panel } from "@/lib/navigation";
+import { usePnl } from "@/lib/api";
 import { AgentCallout } from "@resto/ui/components/agent-callout";
 import { AppButton } from "@resto/ui/components/app-button";
 import { EmptyState } from "@resto/ui/components/empty-state";
@@ -17,22 +18,57 @@ export function PnlPage({
   selectedOutlet,
   openPanel,
   foodCost,
+  statement,
 }: {
   selectedOutlet: string
   openPanel: (p: Panel) => void
   foodCost: number
+  statement?: {
+    revenue: number
+    cogs: number
+    waste: number
+    gross: number
+    foodCostPct: number
+    revenueChangePct: number
+    covers?: number
+    note: string
+  }
 }) {
   const [period, setPeriod] = useState("This month")
   const [outlet, setOutlet] = useState(selectedOutlet)
   useEffect(() => setOutlet(selectedOutlet), [selectedOutlet])
-  const cogs = Math.round(184620 * (foodCost / 100))
-  const rows = [
-    ["Revenue", "$184,620", "+8.4%"],
-    ["COGS", `$${cogs.toLocaleString()}`, foodCost < 29.4 ? "−0.3%" : "+5.1%"],
-    ["Labor", "$50,216", "+9.8%"],
-    ["Operating expenses", "$42,180", "+2.2%"],
-    ["Net profit", "$37,945", "+12.6%"],
-  ]
+  const live = usePnl(outlet).data ?? statement
+  const money = (n: number) => `$${Math.round(n).toLocaleString()}`
+  const pct = (n: number) => `${n > 0 ? "+" : ""}${n.toFixed(1)}%`
+  const rows = live
+    ? [
+        ["Revenue", money(live.revenue), pct(live.revenueChangePct)],
+        ["COGS", money(live.cogs), `${live.foodCostPct.toFixed(1)}% of sales`],
+        ["Waste", money(live.waste), "Logged, not in COGS"],
+        ["Gross profit", money(live.gross), live.note],
+      ]
+    : [
+        ["Revenue", "$184,620", "+8.4%"],
+        ["COGS", `$${Math.round(184620 * (foodCost / 100)).toLocaleString()}`, foodCost < 29.4 ? "−0.3%" : "+5.1%"],
+        ["Labor", "$50,216", "+9.8%"],
+        ["Operating expenses", "$42,180", "+2.2%"],
+        ["Net profit", "$37,945", "+12.6%"],
+      ]
+  const shownFood = live?.foodCostPct ?? foodCost
+  const stats = live
+    ? [
+        ["Revenue", money(live.revenue), pct(live.revenueChangePct)],
+        ["Food cost", `${live.foodCostPct.toFixed(1)}%`, "of sales"],
+        ["Waste", money(live.waste), "logged"],
+        ["Gross profit", money(live.gross), "after food"],
+      ]
+    : [
+        ["Revenue", "$184.6k", "+8.4%"],
+        ["Food cost", `${foodCost.toFixed(1)}%`, `${foodCost < 29.4 ? "−1.5%" : "−1.2%"}`],
+        ["Labor cost", "27.2%", "+0.4%"],
+        ["Prime cost", "56.6%", "−0.8%"],
+        ["Net margin", "20.6%", "+1.1%"],
+      ]
   return (
     <PageContainer>
       <PageHeader
@@ -74,17 +110,7 @@ export function PnlPage({
         </label>
       </div>
       <div className="finance-stats">
-        {[
-          ["Revenue", "$184.6k", "+8.4%"],
-          [
-            "Food cost",
-            `${foodCost.toFixed(1)}%`,
-            `${foodCost < 29.4 ? "−1.5%" : "−1.2%"}`,
-          ],
-          ["Labor cost", "27.2%", "+0.4%"],
-          ["Prime cost", "56.6%", "−0.8%"],
-          ["Net margin", "20.6%", "+1.1%"],
-        ].map((stat) => (
+        {stats.map((stat) => (
           <button
             onClick={() =>
               openPanel({ type: "edit", title: `${stat[0]} detail` })
@@ -98,9 +124,9 @@ export function PnlPage({
         ))}
       </div>
       <AgentCallout>
-        Revenue grew 8.4%, led by weekend brunch. Labor grew faster than sales
-        at Roadhouse, but matched delivery invoices moved food cost to{" "}
-        {foodCost.toFixed(1)}% and kept net margin above last month.
+        {live
+          ? `Last 7 days brought in ${money(live.revenue)} across ${(live.covers ?? 0).toLocaleString()} covers. Food cost is ${shownFood.toFixed(1)}% of sales. ${live.note}`
+          : `Revenue grew 8.4%, led by weekend brunch. Labor grew faster than sales at Roadhouse, but matched delivery invoices moved food cost to ${foodCost.toFixed(1)}% and kept net margin above last month.`}
       </AgentCallout>
       <section className="pnl-grid">
         <div>

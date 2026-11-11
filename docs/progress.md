@@ -11,7 +11,7 @@ next one starts. Demo path: `pnpm db:seed` with an empty `.env`.
 - [x] **3. Forecast baseline** — branch `feat/forecast-baseline`
 - [x] **4. Insights & Planning agent** — branch `feat/insights-agent`
 - [x] **5. Promotions agent** — branch `feat/promotions-agent`
-- [ ] **6. Remaining spec items** (suppliers page, agent limits editing, P&L, What-if, prep sheets)
+- [x] **6. Remaining spec items** — suppliers on `feat/suppliers-live`; limits, P&L, What-if and prep on `feat/remaining-pages`
 
 ## 1. Inventory data foundation
 
@@ -108,12 +108,26 @@ Mocked:
 
 Next: remaining spec pages if time (milestone 6).
 
-## 6. Suppliers page
+## 6. Remaining spec pages
 
 Done:
 
-- Suppliers and the supplier page read live data: outlets they supply, lead time, last order, a price trend from `supplier_price_history` (Northbank cod rises), reliability from filled order lines (blank until a delivery is checked), and the real conversation log.
+- Suppliers and the supplier page read live data: outlets they supply, lead time, last order, a price trend from `supplier_price_history` (Northbank cod rises), reliability from filled order lines (blank until a delivery is checked), and the real conversation log. Branch `feat/suppliers-live`.
+- Agents settings load `agent_limits` and save the enabled flag, the per-order spend cap, and the weekly message cap. The activity log is `agent_actions`.
+- P&L is the last 7 days of POS revenue against recipe cost at the supplier price on the sale date, plus logged waste. Labor is not in the database, so the page stops at gross profit.
+- What-if starts from that week's covers, recipe cost and food-cost %. The sliders scale spend with covers and supplier price, and move food cost with supplier and menu price.
+- Prep Sheets list tomorrow's forecast by item category, with quantity still to prep after on-hand.
 
-Not done yet:
+## Demo order
 
-- Agents page limit editing, P&L from real data, What-if driver math, prep sheets.
+1. Home. The brief names the top open insights, food cost, and waste dollars.
+2. Inventory. Import / export is on the page. Counts and waste are the live book.
+3. Insights. Run now. Strawberries are the use-it-or-lose-it card. Take action on a low-stock card drafts a PO; a transfer waits in Approvals.
+4. Approvals. Decide the transfer or an order. The audit log records it.
+5. Regulars, then Campaigns. Run now drafts from expiring and waste insights. Approve, then open the campaign to send. Without Twilio it stays in the mock outbox.
+6. Suppliers. Northbank's price trend climbs. Reliability stays blank until a delivery is checked. Open Northbank for the conversation log.
+7. Agents → Ordering. The spend cap is the one step 5.1 enforces. Change it and save.
+8. P&L, then What-if. Move the supplier-price slider and the food-cost number moves off the week's baseline.
+9. Prep Sheets. Tomorrow's forecast, grouped by category, with what is still short of on-hand.
+
+Out of this build: camera counting, the labor agent, payroll, Toast and delivery apps, and any integration that needs a real credential. Empty `.env` uses the mocks.

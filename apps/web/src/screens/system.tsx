@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { agents as initialAgents, integrations as initialIntegrations, outlets } from "@resto/shared/fixtures";
 import { PageHeader } from "@/components/page-header";
 import { type Panel } from "@/lib/navigation";
@@ -94,14 +94,41 @@ export function AgentSettingsPage({
   setRecords: _setRecords,
   showToast,
   openPanel,
+  live,
+  onSave,
 }: {
   id: string
   records: typeof initialAgents
   setRecords: React.Dispatch<React.SetStateAction<typeof initialAgents>>
   showToast: (t: string) => void
   openPanel: (p: Panel) => void
+  live?: {
+    enabled: boolean
+    spendCapPerOrder: number | null
+    messageCapPerWeek: number | null
+    priceRiseThresholdPct: number | null
+    activity: { id: string; summary: string; status: string; at: string }[]
+  }
+  onSave?: (input: {
+    enabled: boolean
+    spendCapPerOrder: number | null
+    messageCapPerWeek: number | null
+  }) => void
 }) {
   const agent = records.find((item) => item.id === id) || records[0]
+  const [enabled, setEnabled] = useState(live?.enabled ?? agent.enabled)
+  const [spend, setSpend] = useState(live?.spendCapPerOrder != null ? String(live.spendCapPerOrder) : agent.limit.replace(/[^0-9.]/g, ""))
+  const [cap, setCap] = useState(live?.messageCapPerWeek != null ? String(live.messageCapPerWeek) : "1")
+  useEffect(() => {
+    if (!live) return
+    setEnabled(live.enabled)
+    setSpend(live.spendCapPerOrder != null ? String(live.spendCapPerOrder) : "")
+    setCap(live.messageCapPerWeek != null ? String(live.messageCapPerWeek) : "")
+  }, [live])
+  const log = live?.activity ?? [
+    { id: "a1", at: "Today · 9:42 AM", summary: "Confirmed Baker & Co. delivery", status: "completed" },
+    { id: "a2", at: "Today · 8:18 AM", summary: "Updated Roadhouse forecast", status: "completed" },
+  ]
   return (
     <PageContainer>
       <PageHeader
@@ -122,7 +149,7 @@ export function AgentSettingsPage({
         items={[
           [
             "Status",
-            <Tag tone={agent.enabled ? "green" : "grey"}>{agent.status}</Tag>,
+            <Tag tone={enabled ? "green" : "grey"}>{enabled ? "Working" : "Paused"}</Tag>,
           ],
           ["Actions this week", agent.actions],
           ["Last action", "12 minutes ago"],
@@ -131,31 +158,40 @@ export function AgentSettingsPage({
       <section className="agent-settings">
         <h2>Guardrails</h2>
         <label>
-          <span>Auto-approve limit</span>
-          <input defaultValue={agent.limit} />
+          <span>Enabled</span>
+          <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+        </label>
+        <label>
+          <span>Auto-approve limit ($ per order)</span>
+          <input value={spend} onChange={(e) => setSpend(e.target.value)} />
         </label>
         <label>
           <span>Approved suppliers</span>
           <input
             defaultValue={agent.suppliers.join(", ") || "Not applicable"}
+            readOnly
           />
         </label>
         <label>
           <span>Outlets covered</span>
-          <input defaultValue={agent.outlets.join(", ")} />
+          <input defaultValue={agent.outlets.join(", ")} readOnly />
         </label>
         <label>
-          <span>Message frequency cap</span>
-          <select defaultValue="1 per week">
-            <option>1 per week</option>
-            <option>2 per week</option>
-            <option>Never auto-send</option>
-          </select>
+          <span>Message frequency cap (per week)</span>
+          <input value={cap} onChange={(e) => setCap(e.target.value)} />
         </label>
         <div className="agent-save">
           <AppButton
             primary
-            onClick={() => showToast(`${agent.name} settings saved`)}
+            onClick={() =>
+              onSave
+                ? onSave({
+                    enabled,
+                    spendCapPerOrder: spend === "" ? null : Number(spend),
+                    messageCapPerWeek: cap === "" ? null : Number(cap),
+                  })
+                : showToast(`${agent.name} settings saved`)
+            }
           >
             Save settings
           </AppButton>
@@ -166,25 +202,14 @@ export function AgentSettingsPage({
           <span>▦</span>
           <h2>Activity log</h2>
         </div>
-        {[
-          ["Today · 9:42 AM", "Confirmed Baker & Co. delivery", "Completed"],
-          ["Today · 8:18 AM", "Updated Roadhouse forecast", "Completed"],
-          [
-            "Yesterday · 4:36 PM",
-            "Asked for approval: supplier price change",
-            "Needs review",
-          ],
-          ["Yesterday · 2:10 PM", "Checked guardrails before action", "Logged"],
-        ].map((row) => (
+        {log.map((row) => (
           <button
-            onClick={() => openPanel({ type: "edit", title: row[1] })}
-            key={row[1]}
+            onClick={() => openPanel({ type: "edit", title: row.summary })}
+            key={row.id}
           >
-            <span>{row[0]}</span>
-            <strong>{row[1]}</strong>
-            <Tag tone={row[2] === "Needs review" ? "orange" : "green"}>
-              {row[2]}
-            </Tag>
+            <span>{row.at.slice(0, 16).replace("T", " ")}</span>
+            <strong>{row.summary}</strong>
+            <Tag tone={row.status === "failed" ? "orange" : "green"}>{row.status}</Tag>
           </button>
         ))}
       </section>

@@ -511,3 +511,63 @@ export const useSupplier = (id: string) =>
         };
       }>(`/api/suppliers/${id}`).then((r) => r.supplier),
   });
+
+export type AgentLimit = {
+  agent: string;
+  enabled: boolean;
+  spendCapPerOrder: number | null;
+  priceRiseThresholdPct: number | null;
+  messageCapPerWeek: number | null;
+  approvedSupplierIds: string[];
+};
+
+export const useAgentSettings = () =>
+  useQuery({
+    queryKey: ["agent-settings"],
+    queryFn: () =>
+      api<{
+        limits: AgentLimit[];
+        activity: { id: string; agent: string; summary: string; status: string; at: string }[];
+      }>("/api/agents/limits"),
+  });
+
+export const useSaveAgentSettings = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: {
+      agent: string;
+      enabled: boolean;
+      spendCapPerOrder: number | null;
+      messageCapPerWeek: number | null;
+    }) => api("/api/agents/limits", { method: "PATCH", body: JSON.stringify(input) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["agent-settings"] }),
+  });
+};
+
+export type Pnl = {
+  revenue: number;
+  cogs: number;
+  waste: number;
+  gross: number;
+  covers: number;
+  foodCostPct: number;
+  revenueChangePct: number;
+  note: string;
+};
+
+export const usePnl = (outlet: string) =>
+  useQuery({
+    queryKey: ["pnl", outlet],
+    queryFn: () => api<{ pnl: Pnl }>(`/api/planning/pnl?outlet=${outlet}`).then((r) => r.pnl),
+  });
+
+export type PrepLine = { id: string; station: string; item: string; qty: number; unit: string; toPrep: number };
+
+export const usePrep = (outlet: string) =>
+  useQuery({
+    queryKey: ["prep", outlet],
+    queryFn: () =>
+      api<{ prep: { date: string; items: PrepLine[] } }>(
+        `/api/planning/prep?outlet=${outlet === "all" ? "deli" : outlet}`,
+      ).then((r) => r.prep),
+  });

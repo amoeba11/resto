@@ -123,6 +123,7 @@ export function WhatIfPage({
   showToast,
   openPanel,
   selectedOutlet,
+  baseline,
 }: {
   scenarios: {
     id: string
@@ -141,6 +142,7 @@ export function WhatIfPage({
   showToast: (t: string) => void
   openPanel: (p: Panel) => void
   selectedOutlet: string
+  baseline?: { covers: number; weeklySpend: number; foodCostPct: number }
 }) {
   const [prompt, setPrompt] = useState("What if dairy prices rise 10%?")
   const [covers, setCovers] = useState(820),
@@ -148,18 +150,26 @@ export function WhatIfPage({
     [menuChange, setMenuChange] = useState(0),
     [hours, setHours] = useState(13)
   useEffect(() => {
+    if (baseline?.covers) {
+      setCovers(baseline.covers)
+      return
+    }
     const outletCovers: Record<string, number> = {
       all: 820,
       deli: 455,
       roadhouse: 365,
     }
     setCovers(outletCovers[selectedOutlet] || 820)
-  }, [selectedOutlet])
-  const foodCost = 29.4 + supplierChange * 0.08 - menuChange * 0.12
-  const spend = Math.round(14820 * (1 + supplierChange / 100))
-  const waste = Math.round(412 + (covers - 820) * 0.08 + supplierChange * 1.6)
+  }, [selectedOutlet, baseline?.covers])
+  const baseFood = baseline?.foodCostPct ?? 29.4
+  const baseSpend = baseline?.weeklySpend ?? 14820
+  const baseCovers = baseline?.covers ?? 820
+  const foodCost = baseFood + supplierChange * 0.08 - menuChange * 0.12
+  const spend = Math.round(baseSpend * (covers / baseCovers) * (1 + supplierChange / 100))
+  const waste = Math.round(412 * (covers / baseCovers) + supplierChange * 1.6)
   const labor = 27.2 + (hours - 13) * 0.45
   const margin = 100 - foodCost
+  const roundMargin = 100 - baseFood
   function save() {
     setScenarios((all) => [
       {
@@ -262,9 +272,9 @@ export function WhatIfPage({
           <AgentCallout>
             Dairy rising {supplierChange}% would add{" "}
             <strong>
-              ${Math.max(0, spend - 14820).toLocaleString()} per week
+              ${Math.max(0, spend - baseSpend).toLocaleString()} per week
             </strong>{" "}
-            to order spend and move food cost from 29.4% to{" "}
+            to order spend and move food cost from {baseFood.toFixed(1)}% to{" "}
             {foodCost.toFixed(1)}%. Two small changes can recover most of it.
           </AgentCallout>
           <h2>Baseline vs scenario</h2>
@@ -276,11 +286,11 @@ export function WhatIfPage({
               <span>Δ</span>
             </div>
             {[
-              ["Food cost %", 29.4, foodCost, "%"],
-              ["Weekly order spend", 14820, spend, "$"],
+              ["Food cost %", baseFood, foodCost, "%"],
+              ["Weekly order spend", baseSpend, spend, "$"],
               ["Waste", 412, waste, "$"],
               ["Labor cost %", 27.2, labor, "%"],
-              ["Gross margin", 70.6, margin, "%"],
+              ["Gross margin", roundMargin, margin, "%"],
             ].map(([name, base, current, unit]) => {
               const delta = Number(current) - Number(base)
               return (
@@ -611,17 +621,25 @@ export function PrepPage({
   selectedOutlet,
   showToast,
   openPanel,
+  sheet,
+  date: sheetDate,
 }: {
   selectedOutlet: string
   showToast: (t: string) => void
   openPanel: (p: Panel) => void
+  sheet?: { id: string; station: string; item: string; qty: number; unit: string; toPrep: number }[]
+  date?: string
 }) {
-  const [date, setDate] = useState("2026-03-14")
+  const [date, setDate] = useState(sheetDate ?? "2026-03-14")
+  useEffect(() => {
+    if (sheetDate) setDate(sheetDate)
+  }, [sheetDate])
   const [outlet, setOutlet] = useState(
     selectedOutlet === "all" ? "deli" : selectedOutlet,
   )
   const [done, setDone] = useState<string[]>([])
-  const progress = Math.round((done.length / prepItems.length) * 100)
+  const list = sheet ?? prepItems
+  const progress = Math.round((done.length / Math.max(list.length, 1)) * 100)
   return (
     <PageContainer>
       <PageHeader
@@ -678,20 +696,20 @@ export function PrepPage({
         <i style={{ width: `${progress}%` }} />
       </div>
       <div className="prep-groups">
-        {["Cold", "Hot", "Pastry", "Bar"].map((station) => (
+        {(sheet ? [...new Set(list.map((item) => item.station))] : ["Cold", "Hot", "Pastry", "Bar"]).map((station) => (
           <section key={station}>
             <h2>
               {station}
               <Tag tone="grey">
                 {
-                  prepItems.filter(
+                  list.filter(
                     (x) => x.station === station && done.includes(x.id),
                   ).length
                 }
-                /{prepItems.filter((x) => x.station === station).length}
+                /{list.filter((x) => x.station === station).length}
               </Tag>
             </h2>
-            {prepItems
+            {list
               .filter((x) => x.station === station)
               .map((item) => (
                 <label

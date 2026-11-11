@@ -63,4 +63,4 @@ the weekly cap, quiet hours and weekly buyers are enforced in code.
 
 ## Not yet
 
-- Suppliers page, agent limit editing, P&L, What-if and prep sheets.
+Camera counting, the labor agent, payroll, Toast and the delivery apps. Those need credentials or hardware this demo does not have.

@@ -27,3 +27,4 @@ export * from "./insights/store";
 export * from "./insights/actions";
 export * from "./insights/stock";
 export * from "./promotions";
+export * from "./planning";

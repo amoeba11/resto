@@ -246,12 +246,12 @@ The fixture shapes are display-ready (for example `value: "$640"`, status `"Out 
 | Area | Status |
 |---|---|
 | Monorepo, tooling, CI | Done |
-| Front end: all 22 pages + detail pages, sidebar, ⌘K, Ask Resto shell, mobile layout | Done as a clickable prototype. Home, Approvals, Orders, the Order page, Invoices, Count, Inventory, Waste Radar, Insights, Regulars and Campaigns read the API. The rest still use fixture data |
-| Database schema, migrations, RLS, seed data | Ordering tables plus D1 sales, D2 waste and transfers, D4 recipes and menu, and supplier price history. Row-level security not started. Demo seed includes 8 weeks of sales, counts and waste |
+| Front end: all 22 pages + detail pages, sidebar, ⌘K, Ask Resto shell, mobile layout | Done as a clickable prototype. Home, Approvals, Orders, the Order page, Invoices, Count, Inventory, Waste Radar, Insights, Regulars, Campaigns, Suppliers, Agents settings, P&L, What-if and Prep Sheets read the API. Ask Resto, the camera and the side-panel forms are still fixtures |
+| Database schema, migrations, RLS, seed data | Ordering tables plus D1 sales, D2 waste and transfers, D4 recipes and menu, D6 customers and campaigns, insights, and supplier price history. Row-level security not started. Demo seed includes 8 weeks of sales, counts and waste |
 | Auth (Supabase) and role-based access | Not started; requests act as the demo organisation. The sidebar role switcher is a demo control |
-| API route handlers and webhooks | Ordering, approvals, invoices, suppliers, Gmail. Inventory and promotions routes not started |
-| Approvals, guardrails, audit log | Done for the ordering path (spend cap, approved suppliers, price rise, undo window) |
-| Agents (Inngest workflows + Claude) | Ordering, Insights and Promotions agents, each with an inline fallback when Inngest is not running |
+| API route handlers and webhooks | Ordering, approvals, invoices, suppliers, inventory, insights, promotions, planning, Gmail |
+| Approvals, guardrails, audit log | Ordering spend cap, approved suppliers, price rise, undo window, transfer approval, campaign approval, promotions opt-in and quiet hours |
+| Agents (Inngest workflows + Claude) | Ordering, Insights and Promotions agents, each with an inline fallback when Inngest is not running. Insights narration uses Claude when a key is set |
 | Forecast service | The ordering agent reads `forecasts`, filled by a TypeScript weekday moving average of sales × recipes. The Python service is still dependencies only |
 | Integrations (Square, Twilio/WhatsApp, QuickBooks) | Gmail and Twilio when configured, mock otherwise. Accounting posts to a mock ledger. CSV and XLSX import/export work with no keys. Google Sheets sync is mock unless a spreadsheet id and token are set |
 
