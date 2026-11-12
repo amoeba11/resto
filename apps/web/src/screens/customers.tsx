@@ -134,12 +134,23 @@ export function CustomerPage({
   id,
   showToast,
   openPanel,
+  orders,
+  person,
 }: {
   id: string
   showToast: (t: string) => void
   openPanel: (p: Panel) => void
+  orders?: { id: string; date: string; dishes: string[]; total: number }[]
+  person?: (typeof customers)[number]
 }) {
-  const customer = customers.find((item) => item.id === id) || customers[0]
+  const customer = person ?? customers.find((item) => item.id === id)
+  if (!customer) {
+    return (
+      <PageContainer>
+        <PageHeader icon="♙" title="Regular" subtitle="Loading this profile." crumbs={["Customers", "Regulars"]} />
+      </PageContainer>
+    )
+  }
   return (
     <PageContainer>
       <PageHeader
@@ -189,7 +200,7 @@ export function CustomerPage({
               {item}
             </Tag>
           ))}
-          <Tag>Usually visits 8–10 AM</Tag>
+          {person ? null : <Tag>Usually visits 8–10 AM</Tag>}
         </div>
       </section>
       <AgentCallout>
@@ -199,25 +210,37 @@ export function CustomerPage({
       <div className="customer-detail-grid">
         <section>
           <h2>Order history</h2>
-          {[
-            ["Mar 14", "Matcha latte · Almond croissant", "$21.40"],
-            ["Mar 10", "Matcha latte", "$8.20"],
-            ["Mar 6", "Oat latte · Avocado toast", "$26.80"],
-          ].map((row) => (
-            <button
-              onClick={() =>
-                openPanel({ type: "edit", title: `${row[0]} order detail` })
-              }
-              key={row[0]}
-            >
-              <span>
-                <strong>{row[1]}</strong>
-                <small>{row[0]}</small>
-              </span>
-              <b>{row[2]}</b>
-            </button>
-          ))}
+          {orders ? (
+            orders.length ? (
+              orders.map((row) => (
+                <button onClick={() => openPanel({ type: "edit", title: `${row.date} order` })} key={row.id}>
+                  <span>
+                    <strong>{row.dishes.join(" · ") || "Check"}</strong>
+                    <small>{row.date}</small>
+                  </span>
+                  <b>${row.total.toFixed(2)}</b>
+                </button>
+              ))
+            ) : (
+              <p>No checks are tied to this regular yet.</p>
+            )
+          ) : (
+            [
+              ["Mar 14", "Matcha latte · Almond croissant", "$21.40"],
+              ["Mar 10", "Matcha latte", "$8.20"],
+              ["Mar 6", "Oat latte · Avocado toast", "$26.80"],
+            ].map((row) => (
+              <button onClick={() => openPanel({ type: "edit", title: `${row[0]} order detail` })} key={row[0]}>
+                <span>
+                  <strong>{row[1]}</strong>
+                  <small>{row[0]}</small>
+                </span>
+                <b>{row[2]}</b>
+              </button>
+            ))
+          )}
         </section>
+        {person ? null : (
         <section>
           <h2>Offers received</h2>
           {[
@@ -236,6 +259,7 @@ export function CustomerPage({
             </button>
           ))}
         </section>
+        )}
       </div>
       <div className="customer-offer">
         <AppButton
@@ -244,7 +268,9 @@ export function CustomerPage({
             openPanel({
               type: "new",
               title: `Offer for ${customer.name}`,
-              body: "Free oat milk upgrade on your next matcha.",
+              body: person
+                ? `A small upgrade on ${customer.favorites[0] || "their usual"}.`
+                : "Free oat milk upgrade on your next matcha.",
             })
             showToast("Offer suggestion ready")
           }}
@@ -379,6 +405,8 @@ export function CampaignPage({
   updateApproval,
   showToast,
   openPanel,
+  live,
+  missing,
 }: {
   id: string
   records: typeof initialCampaigns
@@ -387,11 +415,42 @@ export function CampaignPage({
   updateApproval: (id: string, status: ApprovalStatus) => void
   showToast: (t: string) => void
   openPanel: (p: Panel) => void
+  live?: {
+    name: string
+    audience: string
+    audienceCount: number
+    channel: string
+    offer: string
+    message: string
+    reasoning: string
+    status: string
+    expectedUplift: number
+  }
+  missing?: boolean
 }) {
-  const campaign = records.find((item) => item.id === id) || records[0]
-  const approval = approvals.find((item) => item.relatedId === campaign.id)
-  const approved = campaign.status !== "Drafted"
+  const fixture = records.find((item) => item.id === id)
+  if ((missing && !fixture) || (!live && !fixture && records.length === 0)) {
+    return (
+      <PageContainer>
+        <PageHeader icon="◉" title="Campaign" subtitle="This draft is not in the queue." crumbs={["Customers", "Campaigns"]} />
+      </PageContainer>
+    )
+  }
+  if (!live && !fixture) {
+    return (
+      <PageContainer>
+        <PageHeader icon="◉" title="Campaign" subtitle="Loading this draft." crumbs={["Customers", "Campaigns"]} />
+      </PageContainer>
+    )
+  }
+  const campaign = fixture ?? records[0]
+  const approval = approvals.find((item) => item.relatedId === (live ? id : campaign.id))
+  const approved = live ? live.status === "approved" || live.status === "sent" : campaign.status !== "Drafted"
   function approve() {
+    if (live) {
+      showToast("Approve it in the queue. Nothing sends until then.")
+      return
+    }
     setRecords((all) =>
       all.map((item) =>
         item.id === campaign.id
@@ -407,13 +466,15 @@ export function CampaignPage({
     if (approval?.status === "pending") updateApproval(approval.id, "approved")
     else showToast("Campaign approved and sent")
   }
+  const name = live?.name ?? campaign.name
+  const statusLabel = live?.status ?? campaign.status
   return (
     <PageContainer>
       <PageHeader
         icon="◉"
-        title={campaign.name}
+        title={name}
         subtitle="Drafted by the Promotions agent."
-        crumbs={["Customers", "Campaigns", campaign.name]}
+        crumbs={["Customers", "Campaigns", name]}
       >
         <button
           onClick={() => openPanel({ type: "edit", title: "Share campaign" })}
@@ -428,18 +489,16 @@ export function CampaignPage({
       </PageHeader>
       <Properties
         items={[
-          ["Audience", `Matcha regulars · ${campaign.audience}`],
+          ["Audience", live ? `${live.audience} · ${live.audienceCount}` : `Matcha regulars · ${campaign.audience}`],
           [
             "Channel",
-            <>
-              <Tag tone="green">WhatsApp</Tag> <Tag>SMS</Tag> <Tag>Email</Tag>
-            </>,
+            <Tag tone="green">{live?.channel ?? "WhatsApp"}</Tag>,
           ],
-          ["Send time", campaign.sendTime],
-          ["Frequency cap", campaign.frequencyCap],
+          ["Send time", live ? "After approval" : campaign.sendTime],
+          ["Frequency cap", live ? "Max 1 per week" : campaign.frequencyCap],
           [
             "Status",
-            <Tag tone={approved ? "blue" : "yellow"}>{campaign.status}</Tag>,
+            <Tag tone={approved ? "blue" : "yellow"}>{statusLabel}</Tag>,
           ],
         ]}
       />
@@ -458,21 +517,30 @@ export function CampaignPage({
             : undefined
         }
       >
-        I built this for guests who bought matcha twice in 45 days, are opted
-        in, and have not received an offer this week.
+        {live?.reasoning ??
+          "I built this for guests who bought matcha twice in 45 days, are opted in, and have not received an offer this week."}
       </AgentCallout>
       <div className="campaign-content">
         <main>
           <h2>Offer</h2>
           <div className="offer-card">
-            <strong>Free oat milk upgrade on your next matcha</strong>
-            <span>Valid through Sunday · One use per customer</span>
+            <strong>{live?.offer ?? "Free oat milk upgrade on your next matcha"}</strong>
+            <span>{live ? "One send per customer, after approval" : "Valid through Sunday · One use per customer"}</span>
           </div>
           <h2>Message preview</h2>
           <div className="chat-preview">
-            Your usual matcha, a little better. Enjoy a free oat milk upgrade
-            this weekend at Zingerman's.
+            {live?.message ??
+              "Your usual matcha, a little better. Enjoy a free oat milk upgrade this weekend at Zingerman's."}
           </div>
+          {live ? (
+            <div className="campaign-forecast">
+              <div>
+                <span>Expected uplift</span>
+                <b>${live.expectedUplift.toFixed(2)}</b>
+              </div>
+            </div>
+          ) : (
+          <>
           <div className="campaign-forecast">
             <div>
               <span>Expected redemption</span>
@@ -483,13 +551,8 @@ export function CampaignPage({
               <b>+$3.80</b>
             </div>
           </div>
-          <div className="addon-suggestion">
-            <span>＋</span>
-            <div>
-              <strong>Add-on suggestion</strong>
-              <p>Matcha + almond croissant · projected 22% attach rate</p>
-            </div>
-          </div>
+          </>
+          )}
         </main>
         <aside>
           <Toggle label="Guardrails">
@@ -500,15 +563,15 @@ export function CampaignPage({
               </div>
               <div>
                 <span>Quiet hours</span>
-                <strong>8 PM–8 AM</strong>
+                <strong>{live ? "9 PM–9 AM" : "8 PM–8 AM"}</strong>
               </div>
               <div>
                 <span>Exclude</span>
-                <strong>Weekly matcha buyers</strong>
+                <strong>{live ? "Weekly buyers" : "Weekly matcha buyers"}</strong>
               </div>
               <div>
                 <span>Opt-in count</span>
-                <strong>212 customers</strong>
+                <strong>{live ? live.audienceCount : "212 customers"}</strong>
               </div>
             </div>
           </Toggle>
@@ -528,7 +591,7 @@ export function CampaignPage({
           )}
         </aside>
       </div>
-      {approved && (
+      {approved && !live && (
         <section className="campaign-results">
           <h2>Results</h2>
           <div className="result-cards">

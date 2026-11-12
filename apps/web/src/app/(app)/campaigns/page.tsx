@@ -47,8 +47,6 @@ export default function CampaignsPageRoute() {
             });
             return;
           }
-          s.showToast(row ? `${row.name} is ${row.status}. Approve it first.` : "Open Approvals to send this.");
-          return;
         }
         s.navigate(route);
       }}

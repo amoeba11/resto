@@ -127,7 +127,8 @@ Done:
 5. Regulars, then Campaigns. Run now drafts from expiring and waste insights. Approve, then open the campaign to send. Without Twilio it stays in the mock outbox.
 6. Suppliers. Northbank's price trend climbs. Reliability stays blank until a delivery is checked. Open Northbank for the conversation log.
 7. Agents → Ordering. The spend cap is the one step 5.1 enforces. Change it and save.
-8. P&L, then What-if. Move the supplier-price slider and the food-cost number moves off the week's baseline.
+8. P&L, then What-if. This week is the last 7 days and This month is the last 28, each against the window before it. Move the supplier-price slider and the food-cost number moves off the week's baseline.
 9. Prep Sheets. Tomorrow's forecast, grouped by category, with what is still short of on-hand.
+10. Menu Engineering. Stars, plowhorses, puzzles, and dogs come from the last four weeks of sales and recipe cost. Fish fry says to reprice because cod went up. Pastrami's sales are the one that climbed. Open a dish for the recipe cost and that one suggestion.
 
 Out of this build: camera counting, the labor agent, payroll, Toast and delivery apps, and any integration that needs a real credential. Empty `.env` uses the mocks.

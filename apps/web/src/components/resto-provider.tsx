@@ -22,7 +22,16 @@ import { useQueryClient } from "@tanstack/react-query";
 import { setApiMember } from "@/lib/api";
 import { pathToRoute, routeToPath, type Panel } from "@/lib/navigation";
 
-type Scenario = { id: string; name: string; foodCost: number; spend: number; saved: string };
+type Scenario = {
+  id: string;
+  name: string;
+  foodCost: number;
+  spend: number;
+  saved: string;
+  covers?: number;
+  supplierChange?: number;
+  menuChange?: number;
+};
 type Toast = { text: string; undo?: () => void } | null;
 
 /**

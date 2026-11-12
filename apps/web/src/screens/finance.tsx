@@ -14,6 +14,19 @@ import { Properties } from "@resto/ui/components/properties";
 import { Tag } from "@resto/ui/components/tag";
 import { Toggle } from "@resto/ui/components/toggle";
 
+function sparkline(values: number[], width: number, height: number) {
+  const min = Math.min(...values)
+  const max = Math.max(...values)
+  const span = Math.max(max - min, 1)
+  return values
+    .map((value, index) => {
+      const x = values.length === 1 ? width / 2 : (index / (values.length - 1)) * width
+      const y = height - 16 - ((value - min) / span) * (height - 36)
+      return `${x},${y}`
+    })
+    .join(" ")
+}
+
 export function PnlPage({
   selectedOutlet,
   openPanel,
@@ -29,15 +42,21 @@ export function PnlPage({
     waste: number
     gross: number
     foodCostPct: number
-    revenueChangePct: number
-    covers?: number
-    note: string
+  revenueChangePct: number
+  priorRevenue?: number
+  priorCogs?: number
+  commentary?: string
+  covers?: number
+  note: string
   }
 }) {
   const [period, setPeriod] = useState("This month")
   const [outlet, setOutlet] = useState(selectedOutlet)
   useEffect(() => setOutlet(selectedOutlet), [selectedOutlet])
-  const live = usePnl(outlet).data ?? statement
+  const days = period === "This week" ? 7 : 28
+  const pnlQuery = usePnl(outlet, days)
+  const denied = pnlQuery.error instanceof Error ? pnlQuery.error.message : null
+  const live = denied ? undefined : pnlQuery.data ?? (days === 7 ? statement : undefined)
   const money = (n: number) => `$${Math.round(n).toLocaleString()}`
   const pct = (n: number) => `${n > 0 ? "+" : ""}${n.toFixed(1)}%`
   const rows = live
@@ -45,7 +64,7 @@ export function PnlPage({
         ["Revenue", money(live.revenue), pct(live.revenueChangePct)],
         ["COGS", money(live.cogs), `${live.foodCostPct.toFixed(1)}% of sales`],
         ["Waste", money(live.waste), "Logged, not in COGS"],
-        ["Gross profit", money(live.gross), live.note],
+        ["Gross profit", money(live.gross), "After food"],
       ]
     : [
         ["Revenue", "$184,620", "+8.4%"],
@@ -69,6 +88,19 @@ export function PnlPage({
         ["Prime cost", "56.6%", "−0.8%"],
         ["Net margin", "20.6%", "+1.1%"],
       ]
+  if (denied) {
+    return (
+      <PageContainer>
+        <PageHeader
+          icon="$"
+          title="P&L"
+          subtitle="A clear view of margin across Zingerman's."
+          crumbs={["Finance", "P&L"]}
+        />
+        <p>{denied}</p>
+      </PageContainer>
+    )
+  }
   return (
     <PageContainer>
       <PageHeader
@@ -125,7 +157,7 @@ export function PnlPage({
       </div>
       <AgentCallout>
         {live
-          ? `Last 7 days brought in ${money(live.revenue)} across ${(live.covers ?? 0).toLocaleString()} covers. Food cost is ${shownFood.toFixed(1)}% of sales. ${live.note}`
+          ? `${live.commentary ?? `Last 7 days brought in ${money(live.revenue)} across ${(live.covers ?? 0).toLocaleString()} covers.`} Food cost is ${shownFood.toFixed(1)}% of sales. ${live.note}`
           : `Revenue grew 8.4%, led by weekend brunch. Labor grew faster than sales at Roadhouse, but matched delivery invoices moved food cost to ${foodCost.toFixed(1)}% and kept net margin above last month.`}
       </AgentCallout>
       <section className="pnl-grid">
@@ -169,11 +201,19 @@ export function PnlPage({
               <line x1="0" y1="170" x2="420" y2="170" />
               <polyline
                 className="revenue"
-                points="0,110 70,98 140,103 210,72 280,82 350,48 420,34"
+                points={
+                  live?.priorRevenue != null
+                    ? sparkline([live.priorRevenue, live.revenue], 420, 160)
+                    : "0,110 70,98 140,103 210,72 280,82 350,48 420,34"
+                }
               />
               <polyline
                 className="cost"
-                points="0,142 70,139 140,135 210,122 280,119 350,105 420,98"
+                points={
+                  live?.priorCogs != null
+                    ? sparkline([live.priorCogs, live.cogs], 420, 160)
+                    : "0,142 70,139 140,135 210,122 280,119 350,105 420,98"
+                }
               />
             </svg>
             <div>

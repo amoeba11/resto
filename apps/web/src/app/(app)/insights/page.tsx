@@ -41,6 +41,12 @@ export default function InsightsPageRoute() {
         })
       }
       onDismiss={(id) => void act.mutate({ id, action: "dismiss" })}
+      onFeedback={(id, useful) =>
+        void act.mutate(
+          { id, action: useful ? "up" : "down" },
+          { onError: (error) => s.showToast(error.message) },
+        )
+      }
       onAct={(id) =>
         void act.mutate(
           { id, action: "act" },

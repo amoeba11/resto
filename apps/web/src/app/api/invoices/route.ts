@@ -10,11 +10,13 @@ import { invoiceExtractionSchema, type InvoiceSource } from "@resto/shared";
 import { z } from "zod";
 import { agentDeps, dispatch } from "@/server/agent";
 import { serviceContext } from "@/server/context";
+import { withOutlet } from "@/server/scope";
 import { route } from "@/server/http";
 
-export const GET = route(async () =>
-  Response.json({ invoices: await listInvoices(await serviceContext()) }),
-);
+export const GET = route(async (request: Request) => {
+  const { ctx, outlet } = await withOutlet(request, null);
+  return Response.json({ invoices: await listInvoices(ctx, outlet) });
+});
 
 const JsonInput = z.object({
   supplierId: z.string().optional(),

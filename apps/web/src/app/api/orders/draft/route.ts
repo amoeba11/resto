@@ -2,7 +2,7 @@ import { EVENTS, reviewAndSendNow } from "@resto/agents";
 import { draftOrders } from "@resto/domain";
 import { z } from "zod";
 import { agentDeps, dispatch } from "@/server/agent";
-import { serviceContext } from "@/server/context";
+import { withOutlet } from "@/server/scope";
 import { body, route } from "@/server/http";
 
 const Input = z.object({ outletId: z.string().min(1), supplierId: z.string().optional() });
@@ -14,8 +14,8 @@ const Input = z.object({ outletId: z.string().min(1), supplierId: z.string().opt
  */
 export const POST = route(async (request: Request) => {
   const input = await body(request, Input);
-  const ctx = await serviceContext();
-  const drafts = await draftOrders(ctx, input);
+  const { ctx, outlet } = await withOutlet(request, input.outletId);
+  const drafts = await draftOrders(ctx, { ...input, outletId: outlet ?? input.outletId });
   const agent = await Promise.all(
     drafts.map((d) =>
       dispatch(EVENTS.orderDrafted, { orgId: ctx.orgId, poId: d.poId }, () =>

@@ -1,8 +1,8 @@
 import { EVENTS } from "@resto/agents";
-import { checkInDelivery } from "@resto/domain";
+import { checkInDelivery, DomainError, getOrder } from "@resto/domain";
 import { z } from "zod";
 import { dispatch } from "@/server/agent";
-import { serviceContext } from "@/server/context";
+import { withOutlet } from "@/server/scope";
 import { body, route } from "@/server/http";
 import { currentMemberId } from "@/server/session";
 
@@ -21,7 +21,11 @@ export const POST = route(
   async (request: Request, ctx: RouteContext<"/api/orders/[id]/check-in">) => {
     const { id } = await ctx.params;
     const input = await body(request, Input);
-    const service = await serviceContext();
+    const { ctx: service, outlet } = await withOutlet(request, null);
+    const order = await getOrder(service, id);
+    if (outlet && order.outletId !== outlet) {
+      throw new DomainError("forbidden", "That order is for another outlet.");
+    }
     const result = await checkInDelivery(service, {
       ...input,
       poId: id,

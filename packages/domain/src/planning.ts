@@ -122,17 +122,25 @@ async function windowTotals(ctx: ServiceContext, from: string, to: string, outle
   return { revenue, covers, wasteCost, cogs };
 }
 
-export async function profitAndLoss(ctx: ServiceContext, outletId?: string | null) {
+export async function profitAndLoss(ctx: ServiceContext, outletId?: string | null, days = 7) {
+  const span = Math.min(56, Math.max(7, Math.round(days)));
   const today = isoDate(nowOf(ctx));
-  const start = addDays(today, -6);
+  const start = addDays(today, -(span - 1));
   const priorEnd = addDays(start, -1);
-  const priorStart = addDays(priorEnd, -6);
+  const priorStart = addDays(priorEnd, -(span - 1));
   const current = await windowTotals(ctx, start, today, outletId);
   const prior = await windowTotals(ctx, priorStart, priorEnd, outletId);
   const cogs = current.cogs;
   const foodCostPct = current.revenue > 0 ? round2((cogs / current.revenue) * 100) : 0;
   const gross = round2(current.revenue - cogs);
   const delta = (now: number, then: number) => (then > 0 ? round2(((now - then) / then) * 100) : 0);
+  const changes = [
+    { name: "Revenue", pct: delta(current.revenue, prior.revenue) },
+    { name: "Recipe cost", pct: delta(current.cogs, prior.cogs) },
+    { name: "Waste", pct: delta(current.wasteCost, prior.wasteCost) },
+  ];
+  const biggest = [...changes].sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct))[0]!;
+  const commentary = `${biggest.name} is the biggest move, ${biggest.pct >= 0 ? "up" : "down"} ${Math.abs(biggest.pct).toFixed(1)}% versus the previous ${span} days.`;
   return {
     start,
     end: today,
@@ -142,10 +150,47 @@ export async function profitAndLoss(ctx: ServiceContext, outletId?: string | nul
     gross,
     covers: current.covers,
     foodCostPct,
-    revenueChangePct: delta(current.revenue, prior.revenue),
-    wasteChangePct: delta(current.wasteCost, prior.wasteCost),
+    revenueChangePct: changes[0]!.pct,
+    cogsChangePct: changes[1]!.pct,
+    wasteChangePct: changes[2]!.pct,
+    priorRevenue: prior.revenue,
+    priorCogs: prior.cogs,
+    commentary,
     note: "COGS is recipe cost at the supplier price on the sale date. Waste is listed separately and is not in COGS. Labor is not tracked.",
   };
+}
+
+/** Moves a what-if can justify from the week's recipe cost. No dollar figure is invented. */
+export function whatIfMoves(input: {
+  supplierChangePct: number;
+  menuChangePct?: number;
+  baseSpend: number;
+  baseFoodPct: number;
+  scenarioFoodPct: number;
+}) {
+  const added = round2(input.baseSpend * (input.supplierChangePct / 100));
+  const moves: { label: string; effect: string }[] = [];
+  const food = `Food cost moves from ${input.baseFoodPct.toFixed(1)}% to ${input.scenarioFoodPct.toFixed(1)}%`;
+  if (input.supplierChangePct > 0 && added > 0) {
+    moves.push({
+      label: `A ${input.supplierChangePct}% supplier rise adds $${added.toFixed(2)} to weekly recipe cost`,
+      effect: food,
+    });
+  }
+  if (input.supplierChangePct < 0) {
+    moves.push({
+      label: `A ${Math.abs(input.supplierChangePct)}% supplier drop saves $${Math.abs(added).toFixed(2)} a week`,
+      effect: food,
+    });
+  }
+  const menu = input.menuChangePct ?? 0;
+  if (menu !== 0 && input.supplierChangePct === 0) {
+    moves.push({
+      label: `Menu prices ${menu > 0 ? "up" : "down"} ${Math.abs(menu)}%`,
+      effect: `In this model, ${food.charAt(0).toLowerCase()}${food.slice(1)}`,
+    });
+  }
+  return moves;
 }
 
 async function recipeCost(ctx: ServiceContext, from: string, to: string, outletId?: string | null) {

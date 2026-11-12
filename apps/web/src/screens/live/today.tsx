@@ -33,10 +33,11 @@ const startOfToday = () => {
 
 /** "Run the Ordering agent now" for the selected outlet, or both. */
 export function useRunNow() {
-  const { selectedOutlet, showToast } = useResto();
+  const { role, selectedOutlet, showToast } = useResto();
   const run = useRunOrdering();
   async function go() {
-    const targets = selectedOutlet === "all" ? ["deli", "roadhouse"] : [selectedOutlet];
+    const targets =
+      role === "ana" ? ["deli"] : selectedOutlet === "all" ? ["deli", "roadhouse"] : [selectedOutlet];
     try {
       let drafted = 0;
       for (const outlet of targets) drafted += (await run.mutateAsync(outlet)).drafts.length;

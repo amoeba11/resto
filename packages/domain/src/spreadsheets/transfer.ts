@@ -276,6 +276,7 @@ async function writeInventory(ctx: ServiceContext, planned: PlannedInventory[]):
 }
 
 type PlannedCount = {
+  row: number;
   outletId: string;
   itemId: string;
   qty: number;
@@ -329,6 +330,7 @@ async function planCounts(
     }
     const date = counted && counted !== "bad" ? counted : today;
     planned.push({
+      row: rowNumber,
       outletId: outlet.id,
       itemId: item.id,
       qty,
@@ -381,6 +383,7 @@ async function writeCounts(ctx: ServiceContext, planned: PlannedCount[]): Promis
 }
 
 type PlannedSale = {
+  row: number;
   outletId: string;
   outletName: string;
   date: string;
@@ -423,6 +426,7 @@ async function planSales(
       return;
     }
     planned.push({
+      row: rowNumber,
       outletId: outlet.id,
       outletName: outlet.name,
       date,
@@ -528,7 +532,7 @@ function previewOf(rows: { display: Record<string, string> }[]): Record<string, 
 
 export async function previewImport(
   ctx: ServiceContext,
-  input: { kind: ImportKind; file: TabularFile; mapping?: ColumnMapping },
+  input: { kind: ImportKind; file: TabularFile; mapping?: ColumnMapping; outletId?: string | null },
 ): Promise<ImportPreview> {
   const mapping = resolvedMapping(input.kind, input.file, input.mapping);
   const missing = mappingErrors(input.kind, mapping);
@@ -543,7 +547,13 @@ export async function previewImport(
       invalid: input.file.rows.length,
     };
   }
-  const result = await plan(ctx, input.kind, input.file, mapping);
+  const raw = await plan(ctx, input.kind, input.file, mapping);
+  const result =
+    input.kind === "inventory"
+      ? gateOutlet(raw.planned as PlannedInventory[], raw.errors, input.outletId)
+      : input.kind === "counts"
+        ? gateOutlet(raw.planned as PlannedCount[], raw.errors, input.outletId)
+        : gateOutlet(raw.planned as PlannedSale[], raw.errors, input.outletId);
   return {
     kind: input.kind,
     columns: IMPORT_COLUMNS[input.kind],
@@ -561,9 +571,24 @@ async function plan(ctx: ServiceContext, kind: ImportKind, file: TabularFile, ma
   return planSales(ctx, file, mapping);
 }
 
+function gateOutlet<T extends { row: number; outletId: string }>(
+  planned: T[],
+  errors: ImportError[],
+  outletId?: string | null,
+) {
+  if (!outletId) return { planned, errors };
+  const kept: T[] = [];
+  const next = [...errors];
+  for (const row of planned) {
+    if (row.outletId === outletId) kept.push(row);
+    else next.push({ row: row.row, message: "That outlet is outside your access" });
+  }
+  return { planned: kept, errors: next };
+}
+
 export async function commitImport(
   ctx: ServiceContext,
-  input: { kind: ImportKind; file: TabularFile; mapping?: ColumnMapping; actor?: Actor },
+  input: { kind: ImportKind; file: TabularFile; mapping?: ColumnMapping; actor?: Actor; outletId?: string | null },
 ): Promise<ImportCommit> {
   const preview = await previewImport(ctx, input);
   if (preview.errors.some((error) => error.row === 0)) {
@@ -572,10 +597,14 @@ export async function commitImport(
   const mapping = preview.mapping;
   const written = await ctx.db.transaction(async (tx) => {
     const txCtx = { ...ctx, db: tx };
-    const result = await plan(txCtx, input.kind, input.file, mapping);
-    if (input.kind === "inventory") return writeInventory(txCtx, result.planned as PlannedInventory[]);
-    if (input.kind === "counts") return writeCounts(txCtx, result.planned as PlannedCount[]);
-    return writeSales(txCtx, result.planned as PlannedSale[]);
+    const raw = await plan(txCtx, input.kind, input.file, mapping);
+    if (input.kind === "inventory") {
+      return writeInventory(txCtx, gateOutlet(raw.planned as PlannedInventory[], [], input.outletId).planned);
+    }
+    if (input.kind === "counts") {
+      return writeCounts(txCtx, gateOutlet(raw.planned as PlannedCount[], [], input.outletId).planned);
+    }
+    return writeSales(txCtx, gateOutlet(raw.planned as PlannedSale[], [], input.outletId).planned);
   });
   await audit(
     ctx.db,
@@ -618,13 +647,14 @@ export async function exportDataset(
   ctx: ServiceContext,
   kind: ExportKind,
   format: "csv" | "xlsx",
+  outletId?: string | null,
 ): Promise<SpreadsheetFile> {
   const headers = EXPORT_HEADERS[kind];
-  const body = await exportRows(ctx, kind);
+  const body = await exportRows(ctx, kind, outletId);
   return fileFor(`resto-${kind}`, [headers, ...body], format);
 }
 
-export async function exportRows(ctx: ServiceContext, kind: ExportKind): Promise<string[][]> {
+export async function exportRows(ctx: ServiceContext, kind: ExportKind, outletId?: string | null): Promise<string[][]> {
   const { db, orgId } = ctx;
   if (kind === "insights") {
     const rows = await db
@@ -637,7 +667,7 @@ export async function exportRows(ctx: ServiceContext, kind: ExportKind): Promise
         createdAt: insights.createdAt,
       })
       .from(insights)
-      .where(eq(insights.orgId, orgId))
+      .where(and(eq(insights.orgId, orgId), outletId ? eq(insights.outletId, outletId) : undefined))
       .orderBy(asc(insights.rank));
     return rows.map((row) => [
       row.kind,
@@ -665,7 +695,7 @@ export async function exportRows(ctx: ServiceContext, kind: ExportKind): Promise
       .from(stockLevels)
       .innerJoin(items, eq(items.id, stockLevels.itemId))
       .innerJoin(outlets, eq(outlets.id, stockLevels.outletId))
-      .where(eq(stockLevels.orgId, orgId))
+      .where(and(eq(stockLevels.orgId, orgId), outletId ? eq(stockLevels.outletId, outletId) : undefined))
       .orderBy(asc(outlets.name), asc(items.name));
     return rows.map((row) => [
       row.name,
@@ -694,7 +724,7 @@ export async function exportRows(ctx: ServiceContext, kind: ExportKind): Promise
       .from(stockCounts)
       .innerJoin(items, eq(items.id, stockCounts.itemId))
       .innerJoin(outlets, eq(outlets.id, stockCounts.outletId))
-      .where(eq(stockCounts.orgId, orgId))
+      .where(and(eq(stockCounts.orgId, orgId), outletId ? eq(stockCounts.outletId, outletId) : undefined))
       .orderBy(asc(stockCounts.countedAt));
     return rows.map((row) => [
       row.name,
@@ -720,7 +750,7 @@ export async function exportRows(ctx: ServiceContext, kind: ExportKind): Promise
     .from(wasteLogs)
     .innerJoin(items, eq(items.id, wasteLogs.itemId))
     .innerJoin(outlets, eq(outlets.id, wasteLogs.outletId))
-    .where(eq(wasteLogs.orgId, orgId))
+      .where(and(eq(wasteLogs.orgId, orgId), outletId ? eq(wasteLogs.outletId, outletId) : undefined))
     .orderBy(asc(wasteLogs.loggedAt));
   return rows.map((row) => [
     row.name,

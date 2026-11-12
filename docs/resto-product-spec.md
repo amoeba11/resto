@@ -246,7 +246,7 @@ The fixture shapes are display-ready (for example `value: "$640"`, status `"Out 
 | Area | Status |
 |---|---|
 | Monorepo, tooling, CI | Done |
-| Front end: all 22 pages + detail pages, sidebar, ⌘K, Ask Resto shell, mobile layout | Done as a clickable prototype. Home, Approvals, Orders, the Order page, Invoices, Count, Inventory, Waste Radar, Insights, Regulars, Campaigns, Suppliers, Agents settings, P&L, What-if and Prep Sheets read the API. Ask Resto, the camera and the side-panel forms are still fixtures |
+| Front end: all 22 pages + detail pages, sidebar, ⌘K, Ask Resto shell, mobile layout | Done as a clickable prototype. Home, Approvals, Orders, the Order page, Invoices, Count, Inventory, Waste Radar, Insights, Menu Engineering, Regulars, Campaigns, Suppliers, Agents settings, P&L, What-if and Prep Sheets read the API. Ask Resto, the camera and the side-panel forms are still fixtures |
 | Database schema, migrations, RLS, seed data | Ordering tables plus D1 sales, D2 waste and transfers, D4 recipes and menu, D6 customers and campaigns, insights, and supplier price history. Row-level security not started. Demo seed includes 8 weeks of sales, counts and waste |
 | Auth (Supabase) and role-based access | Not started; requests act as the demo organisation. The sidebar role switcher is a demo control |
 | API route handlers and webhooks | Ordering, approvals, invoices, suppliers, inventory, insights, promotions, planning, Gmail |

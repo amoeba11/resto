@@ -5,7 +5,7 @@ import {
   type ApprovalKind,
   type ApprovalStatus,
 } from "@resto/shared";
-import { serviceContext } from "@/server/context";
+import { withOutlet } from "@/server/scope";
 import { route } from "@/server/http";
 
 /**
@@ -20,10 +20,11 @@ export const GET = route(async (request: Request) => {
   const kind = params.get("kind");
   const minValue = params.get("minValue");
   const since = params.get("since");
-  const approvals = await listApprovals(await serviceContext(), {
+  const { ctx, outlet } = await withOutlet(request, params.get("outlet"));
+  const approvals = await listApprovals(ctx, {
     status,
     agent: params.get("agent") ?? undefined,
-    outletId: params.get("outlet") ?? undefined,
+    outletId: outlet ?? undefined,
     kind:
       kind && (APPROVAL_KINDS as readonly string[]).includes(kind)
         ? (kind as ApprovalKind)

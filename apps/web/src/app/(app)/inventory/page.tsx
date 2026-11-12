@@ -5,7 +5,10 @@ import { useResto } from "@/components/resto-provider";
 import { useInventory, type LiveInventoryItem } from "@/lib/api";
 import { InventoryPage } from "@/screens/stock";
 
-const mapItem = (row: LiveInventoryItem): (typeof fixtureItems)[number] => ({
+const mapItem = (row: LiveInventoryItem): (typeof fixtureItems)[number] & {
+  variance: number | null
+  backupSupplier: string | null
+} => ({
   id: row.id,
   name: row.name,
   category: row.category,
@@ -16,8 +19,10 @@ const mapItem = (row: LiveInventoryItem): (typeof fixtureItems)[number] => ({
   status: row.onHand < row.par ? "Low" : row.onHand > row.par * 1.15 ? "Over" : "OK",
   unitCost: row.unitCost,
   lastCounted: row.lastCountedAt ? row.lastCountedAt.slice(0, 10) : "Not counted",
-  supplierId: "",
+  supplierId: row.supplierId ?? "",
   history: row.history.length ? row.history : [row.onHand],
+  variance: row.variance,
+  backupSupplier: row.backupSupplier,
 });
 
 export default function InventoryPageRoute() {

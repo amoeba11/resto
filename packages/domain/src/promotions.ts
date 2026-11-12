@@ -10,6 +10,9 @@ import {
   consents,
   customers,
   insights,
+  menuItems,
+  posOrderItems,
+  posOrders,
   tasteProfiles,
 } from "@resto/db";
 import { inQuietHours, screenRecipient, sendGate } from "@resto/guardrails";
@@ -187,6 +190,31 @@ export async function listCustomers(ctx: ServiceContext) {
     byId.set(row.customer.id, current);
   }
   return [...byId.values()];
+}
+
+export async function customerHistory(ctx: ServiceContext, customerId: string) {
+  const [customer] = await ctx.db
+    .select()
+    .from(customers)
+    .where(and(eq(customers.orgId, ctx.orgId), eq(customers.id, customerId)));
+  if (!customer) throw notFound("Customer", customerId);
+  const orders = await ctx.db
+    .select()
+    .from(posOrders)
+    .where(and(eq(posOrders.orgId, ctx.orgId), eq(posOrders.customerId, customerId)))
+    .orderBy(desc(posOrders.businessDate));
+  if (orders.length === 0) return [];
+  const lines = await ctx.db
+    .select({ orderId: posOrderItems.posOrderId, name: menuItems.name, amount: posOrderItems.amount })
+    .from(posOrderItems)
+    .innerJoin(menuItems, eq(menuItems.id, posOrderItems.menuItemId))
+    .where(eq(posOrderItems.orgId, ctx.orgId));
+  return orders.map((order) => ({
+    id: order.id,
+    date: order.businessDate,
+    total: order.subtotal,
+    dishes: lines.filter((line) => line.orderId === order.id).map((line) => line.name),
+  }));
 }
 
 export async function listCampaigns(ctx: ServiceContext) {

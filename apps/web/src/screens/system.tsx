@@ -336,9 +336,14 @@ export function IntegrationsPage({
 export function SettingsPage({
   showToast,
   openPanel,
+  workspace,
 }: {
   showToast: (t: string) => void
   openPanel: (p: Panel) => void
+  workspace?: {
+    outlets: { id: string; name: string; address: string | null }[]
+    members: { id: string; name: string; email: string | null; role: string; outletId: string | null }[]
+  }
 }) {
   const [tab, setTab] = useState("Outlets")
   const tabs = ["Outlets", "Team & roles", "Notifications", "Billing"]
@@ -382,23 +387,33 @@ export function SettingsPage({
               Add outlet
             </AppButton>
           </div>
-          {outlets.slice(1).map((outlet, i) => (
-            <button
-              onClick={() => openPanel({ type: "edit", title: outlet.name })}
-              key={outlet.id}
-            >
-              <span>
-                <strong>{outlet.name}</strong>
-                <small>
-                  {
-                    ["422 Detroit St", "2501 Jackson Rd"][i]
-                  }
-                </small>
-              </span>
-              <Tag tone="green">Active</Tag>
-              <b>›</b>
-            </button>
-          ))}
+          {workspace
+            ? workspace.outlets.map((outlet) => (
+                <button
+                  onClick={() => openPanel({ type: "edit", title: outlet.name })}
+                  key={outlet.id}
+                >
+                  <span>
+                    <strong>{outlet.name}</strong>
+                    <small>{outlet.address}</small>
+                  </span>
+                  <Tag tone="green">Active</Tag>
+                  <b>›</b>
+                </button>
+              ))
+            : outlets.slice(1).map((outlet, i) => (
+                <button
+                  onClick={() => openPanel({ type: "edit", title: outlet.name })}
+                  key={outlet.id}
+                >
+                  <span>
+                    <strong>{outlet.name}</strong>
+                    <small>{["422 Detroit St", "2501 Jackson Rd"][i]}</small>
+                  </span>
+                  <Tag tone="green">Active</Tag>
+                  <b>›</b>
+                </button>
+              ))}
         </section>
       )}
       {tab === "Team & roles" && (
@@ -416,6 +431,24 @@ export function SettingsPage({
               Invite
             </AppButton>
           </div>
+          {workspace ? (
+            <div className="permission-table">
+              <div className="tr th">
+                <span>Person</span>
+                <span>Role</span>
+                <span>Outlet</span>
+              </div>
+              {workspace.members.map((member) => (
+                <div className="tr" key={member.id}>
+                  <strong>{member.name}</strong>
+                  <span>{member.role}</span>
+                  <span>
+                    {workspace.outlets.find((outlet) => outlet.id === member.outletId)?.name ?? "All outlets"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
           <div className="permission-table">
             <div className="tr th">
               <span>Permission</span>
@@ -443,6 +476,7 @@ export function SettingsPage({
               </div>
             ))}
           </div>
+          )}
         </section>
       )}
       {tab === "Notifications" && (
@@ -470,7 +504,7 @@ export function SettingsPage({
           ))}
           <AppButton
             primary
-            onClick={() => showToast("Notification settings saved")}
+            onClick={() => showToast("Notification preferences are not stored yet")}
           >
             Save preferences
           </AppButton>

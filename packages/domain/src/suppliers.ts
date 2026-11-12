@@ -1,7 +1,7 @@
 /**
  * Supplier contact details: where the agent sends orders and which channel it uses.
  */
-import { poLines, purchaseOrders, stockLevels, supplierItems, supplierMessages, supplierPriceHistory, suppliers } from "@resto/db";
+import { items, poLines, purchaseOrders, stockLevels, supplierItems, supplierMessages, supplierPriceHistory, suppliers } from "@resto/db";
 import { ORDER_STATUS_LABELS, SUPPLIER_CHANNELS, type SupplierChannel } from "@resto/shared";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { audit } from "./audit";
@@ -84,6 +84,7 @@ export type SupplierCard = {
   reliability: number | null;
   trend: number[];
   lead: string;
+  minimum: number;
   lastOrder: string | null;
   contact: string;
 };
@@ -144,6 +145,7 @@ export async function supplierDirectory(ctx: ServiceContext): Promise<SupplierCa
       reliability,
       trend,
       lead: supplier.leadTimeDays === 0 ? "Same day" : `${supplier.leadTimeDays} day${supplier.leadTimeDays === 1 ? "" : "s"}`,
+      minimum: supplier.minOrderValue,
       lastOrder: last ? last.createdAt.toISOString().slice(0, 10) : null,
       contact: [supplier.contactName, supplier.phone].filter(Boolean).join(" · "),
     };
@@ -195,5 +197,53 @@ export async function supplierProfile(ctx: ServiceContext, supplierId: string) {
       total: order.total,
       date: order.deliveryDate,
     })),
+    backups: await supplierBackups(ctx, supplierId),
   };
+}
+
+/** Rank-2 offers for this supplier's items, and the items this supplier itself backs up. */
+async function supplierBackups(ctx: ServiceContext, supplierId: string) {
+  const offers = await ctx.db
+    .select({
+      itemId: supplierItems.itemId,
+      itemName: items.name,
+      supplierId: supplierItems.supplierId,
+      supplierName: suppliers.name,
+      price: supplierItems.unitPrice,
+      rank: supplierItems.rank,
+    })
+    .from(supplierItems)
+    .innerJoin(items, eq(items.id, supplierItems.itemId))
+    .innerJoin(suppliers, eq(suppliers.id, supplierItems.supplierId))
+    .where(eq(supplierItems.orgId, ctx.orgId));
+  const mine = offers.filter((offer) => offer.supplierId === supplierId);
+  const notes: { itemName: string; role: "primary" | "backup"; otherName: string; otherPrice: number; price: number }[] = [];
+  for (const offer of mine) {
+    if (offer.rank === 1) {
+      const backup = offers
+        .filter((row) => row.itemId === offer.itemId && row.rank > 1)
+        .sort((a, b) => a.rank - b.rank)[0];
+      if (backup) {
+        notes.push({
+          itemName: offer.itemName,
+          role: "primary",
+          otherName: backup.supplierName,
+          otherPrice: backup.price,
+          price: offer.price,
+        });
+      }
+    } else {
+      const primary = offers.find((row) => row.itemId === offer.itemId && row.rank === 1);
+      if (primary) {
+        notes.push({
+          itemName: offer.itemName,
+          role: "backup",
+          otherName: primary.supplierName,
+          otherPrice: primary.price,
+          price: offer.price,
+        });
+      }
+    }
+  }
+  return notes.sort((a, b) => a.itemName.localeCompare(b.itemName));
 }

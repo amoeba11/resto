@@ -14,12 +14,13 @@ import {
   purchaseOrders,
   supplierMessages,
   suppliers,
+  teamMembers,
 } from "@resto/db";
 import { orderReference, type OrderStatus } from "@resto/shared";
 import { and, asc, desc, eq, inArray, type SQL } from "drizzle-orm";
 import { latestApprovalFor } from "./approvals";
 import type { ServiceContext } from "./context";
-import { notFound } from "./errors";
+import { notFound, DomainError } from "./errors";
 import { explainLine } from "./ordering/need";
 
 export async function listOrders(
@@ -85,14 +86,17 @@ export async function getOrder(ctx: ServiceContext, poId: string) {
   };
 }
 
-export async function listInvoices(ctx: ServiceContext) {
+export async function listInvoices(ctx: ServiceContext, outletId?: string | null) {
   const rows = await ctx.db
-    .select({ invoice: invoices, supplier: suppliers })
+    .select({ invoice: invoices, supplier: suppliers, orderOutlet: purchaseOrders.outletId })
     .from(invoices)
     .innerJoin(suppliers, eq(suppliers.id, invoices.supplierId))
+    .leftJoin(purchaseOrders, eq(purchaseOrders.id, invoices.poId))
     .where(eq(invoices.orgId, ctx.orgId))
     .orderBy(desc(invoices.createdAt));
-  return rows.map(({ invoice, supplier }) => ({ ...invoice, supplierName: supplier.name }));
+  return rows
+    .filter((row) => !outletId || row.orderOutlet === outletId)
+    .map(({ invoice, supplier }) => ({ ...invoice, supplierName: supplier.name }));
 }
 
 export async function getInvoice(ctx: ServiceContext, invoiceId: string) {
@@ -162,4 +166,50 @@ export async function auditTrail(ctx: ServiceContext, subject: { type: string; i
       ),
     )
     .orderBy(asc(auditLog.createdAt));
+}
+
+export async function workspace(ctx: ServiceContext) {
+  const outletRows = await ctx.db.select().from(outlets).where(eq(outlets.orgId, ctx.orgId));
+  const members = await ctx.db.select().from(teamMembers).where(eq(teamMembers.orgId, ctx.orgId));
+  return {
+    outlets: outletRows.map((outlet) => ({ id: outlet.id, name: outlet.name, address: outlet.address })),
+    members: members.map((member) => ({
+      id: member.id,
+      name: member.name,
+      email: member.email,
+      role: member.role,
+      outletId: member.outletId,
+    })),
+  };
+}
+
+/** Finance pages are owner-only. A manager or staff member gets a forbidden error, not a guessed P&L. */
+export async function requireOwner(ctx: ServiceContext, memberId: string) {
+  const [member] = await ctx.db
+    .select()
+    .from(teamMembers)
+    .where(and(eq(teamMembers.orgId, ctx.orgId), eq(teamMembers.id, memberId)));
+  if (!member) throw notFound("Team member", memberId);
+  if (member.role !== "owner") {
+    throw new DomainError("forbidden", `${member.name} can't open Finance. That page is owner-only.`);
+  }
+  return member;
+}
+
+/**
+ * Owners can ask for any outlet. A manager or staff member is pinned to their own outlet,
+ * including when the request says "all".
+ */
+export async function scopeOutlet(ctx: ServiceContext, memberId: string, requested?: string | null) {
+  const [member] = await ctx.db
+    .select()
+    .from(teamMembers)
+    .where(and(eq(teamMembers.orgId, ctx.orgId), eq(teamMembers.id, memberId)));
+  if (!member) throw notFound("Team member", memberId);
+  const ask = requested && requested !== "all" ? requested : null;
+  if (member.role === "owner" || !member.outletId) return ask;
+  if (ask && ask !== member.outletId) {
+    throw new DomainError("forbidden", `${member.name} only covers their own outlet.`);
+  }
+  return member.outletId;
 }
