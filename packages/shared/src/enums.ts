@@ -45,6 +45,7 @@ export const APPROVAL_KINDS = [
   "credit_request",
   "new_supplier",
   "price_change",
+  "menu_price",
   "campaign",
   "transfer",
 ] as const;

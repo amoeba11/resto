@@ -155,6 +155,7 @@ export async function seedCustomers(db: Tx, today: Date): Promise<void> {
     )
     .onConflictDoNothing();
 
+  const claimed = new Set<string>();
   for (const person of PEOPLE) {
     const theirs = sales.filter((row) => row.outletId === person.outletId && row.menuId === person.menuId);
     const dates = [...new Set(theirs.map((row) => row.date))].sort();
@@ -194,8 +195,9 @@ export async function seedCustomers(db: Tx, today: Date): Promise<void> {
       )
       .onConflictDoNothing();
 
-    const stamp = theirs.find((row) => mine.includes(row.date));
+    const stamp = theirs.find((row) => mine.includes(row.date) && !claimed.has(row.orderId));
     if (stamp) {
+      claimed.add(stamp.orderId);
       await db
         .update(posOrders)
         .set({ customerId: person.id })

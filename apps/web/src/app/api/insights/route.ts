@@ -1,9 +1,10 @@
 import { listInsights } from "@resto/domain";
-import { serviceContext } from "@/server/context";
+import { withOutlet } from "@/server/scope";
 import { route } from "@/server/http";
 
-/** GET /api/insights — the open feed. Run the agent to fill it. */
+/** GET /api/insights — the open feed. A manager only sees their outlet. */
 export const GET = route(async (request: Request) => {
-  const outlet = new URL(request.url).searchParams.get("outlet");
-  return Response.json({ insights: await listInsights(await serviceContext(), outlet) });
+  const requested = new URL(request.url).searchParams.get("outlet");
+  const { ctx, outlet } = await withOutlet(request, requested);
+  return Response.json({ insights: await listInsights(ctx, outlet) });
 });

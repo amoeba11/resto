@@ -2,14 +2,48 @@
 
 import { useEffect, useState } from "react";
 import { insightFeed, outlets, prepItems, dishes } from "@resto/shared/fixtures";
+import { parseScenario } from "@resto/shared";
 import { PageHeader } from "@/components/page-header";
 import { type Panel } from "@/lib/navigation";
+import { usePrep } from "@/lib/api";
 import { AgentCallout } from "@resto/ui/components/agent-callout";
 import { AppButton } from "@resto/ui/components/app-button";
 import { MiniLine } from "@resto/ui/components/charts";
 import { PageContainer, CommandHint } from "@resto/ui/components/page-container";
 import { Properties } from "@resto/ui/components/properties";
 import { Tag } from "@resto/ui/components/tag";
+
+function whatIfMoves(input: {
+  supplierChangePct: number;
+  menuChangePct?: number;
+  baseSpend: number;
+  baseFoodPct: number;
+  scenarioFoodPct: number;
+}) {
+  const added = Math.round(input.baseSpend * (input.supplierChangePct / 100) * 100) / 100;
+  const moves: { label: string; effect: string }[] = [];
+  const food = `Food cost moves from ${input.baseFoodPct.toFixed(1)}% to ${input.scenarioFoodPct.toFixed(1)}%`;
+  if (input.supplierChangePct > 0 && added > 0) {
+    moves.push({
+      label: `A ${input.supplierChangePct}% supplier rise adds $${added.toFixed(2)} to weekly recipe cost`,
+      effect: food,
+    });
+  }
+  if (input.supplierChangePct < 0) {
+    moves.push({
+      label: `A ${Math.abs(input.supplierChangePct)}% supplier drop saves $${Math.abs(added).toFixed(2)} a week`,
+      effect: food,
+    });
+  }
+  const menu = input.menuChangePct ?? 0;
+  if (menu !== 0 && input.supplierChangePct === 0) {
+    moves.push({
+      label: `Menu prices ${menu > 0 ? "up" : "down"} ${Math.abs(menu)}%`,
+      effect: `In this model, ${food.charAt(0).toLowerCase()}${food.slice(1)}`,
+    });
+  }
+  return moves;
+}
 
 export function InsightsPage({
   navigate,
@@ -18,6 +52,7 @@ export function InsightsPage({
   selectedOutlet,
   feed,
   onDismiss,
+  onFeedback,
   onAct,
   onRun,
   running,
@@ -28,6 +63,7 @@ export function InsightsPage({
   selectedOutlet: string
   feed?: { id: string; type: string; tone: string; headline: string; detail: string; chart: number[]; action: string; outletId: string | null }[]
   onDismiss?: (id: string) => void
+  onFeedback?: (id: string, useful: boolean) => void
   onAct?: (id: string) => void
   onRun?: () => void
   running?: boolean
@@ -96,6 +132,22 @@ export function InsightsPage({
                 </AppButton>
                 <button
                   onClick={() => {
+                    onFeedback?.(item.id, true)
+                    showToast("Marked useful")
+                  }}
+                >
+                  Useful
+                </button>
+                <button
+                  onClick={() => {
+                    onFeedback?.(item.id, false)
+                    showToast("Marked not useful")
+                  }}
+                >
+                  Not useful
+                </button>
+                <button
+                  onClick={() => {
                     setDismissed([...dismissed, item.id])
                     onDismiss?.(item.id)
                     showToast("Insight dismissed")
@@ -124,6 +176,8 @@ export function WhatIfPage({
   openPanel,
   selectedOutlet,
   baseline,
+  baselineLoading,
+  baselineError,
 }: {
   scenarios: {
     id: string
@@ -131,6 +185,9 @@ export function WhatIfPage({
     foodCost: number
     spend: number
     saved: string
+    covers?: number
+    supplierChange?: number
+    menuChange?: number
   }[]
   setScenarios: React.Dispatch<React.SetStateAction<{
     id: string
@@ -138,11 +195,16 @@ export function WhatIfPage({
     foodCost: number
     spend: number
     saved: string
+    covers?: number
+    supplierChange?: number
+    menuChange?: number
   }[]>>
   showToast: (t: string) => void
   openPanel: (p: Panel) => void
   selectedOutlet: string
   baseline?: { covers: number; weeklySpend: number; foodCostPct: number }
+  baselineLoading?: boolean
+  baselineError?: string | null
 }) {
   const [prompt, setPrompt] = useState("What if dairy prices rise 10%?")
   const [covers, setCovers] = useState(820),
@@ -178,6 +240,9 @@ export function WhatIfPage({
         foodCost,
         spend,
         saved: "Just now",
+        covers,
+        supplierChange,
+        menuChange,
       },
       ...all,
     ])
@@ -206,7 +271,20 @@ export function WhatIfPage({
           onChange={(e) => setPrompt(e.target.value)}
           placeholder="Ask a what-if…"
         />
-        <AppButton primary onClick={() => showToast("Scenario recalculated")}>
+        <AppButton
+          primary
+          onClick={() => {
+            const parsed = parseScenario(prompt)
+            if (!parsed) {
+              showToast("I can move supplier price, menu price, or a rainy weekend. I won't guess past those.")
+              return
+            }
+            if (parsed.supplierChangePct != null) setSupplierChange(parsed.supplierChangePct)
+            if (parsed.menuChangePct != null) setMenuChange(parsed.menuChangePct)
+            if (parsed.coversFactor != null) setCovers(Math.round(baseCovers * parsed.coversFactor))
+            showToast("Scenario updated from the prompt")
+          }}
+        >
           Run scenario
         </AppButton>
       </div>
@@ -237,10 +315,10 @@ export function WhatIfPage({
         <aside>
           <h2>Inputs</h2>
           <ScenarioSlider
-            label="Covers per day"
+            label={baseline ? "Covers this week" : "Covers per day"}
             value={covers}
-            min={400}
-            max={1200}
+            min={baseline ? Math.max(1, Math.round(baseCovers * 0.5)) : 400}
+            max={baseline ? Math.round(baseCovers * 1.5) : 1200}
             set={setCovers}
           />
           <ScenarioSlider
@@ -259,23 +337,42 @@ export function WhatIfPage({
             set={setMenuChange}
             suffix="%"
           />
-          <ScenarioSlider
-            label="Opening hours"
-            value={hours}
-            min={8}
-            max={18}
-            set={setHours}
-            suffix=" hrs"
-          />
+          {baseline || baselineLoading || baselineError ? null : (
+            <ScenarioSlider
+              label="Opening hours"
+              value={hours}
+              min={8}
+              max={18}
+              set={setHours}
+              suffix=" hrs"
+            />
+          )}
         </aside>
         <main>
           <AgentCallout>
-            Dairy rising {supplierChange}% would add{" "}
-            <strong>
-              ${Math.max(0, spend - baseSpend).toLocaleString()} per week
-            </strong>{" "}
-            to order spend and move food cost from {baseFood.toFixed(1)}% to{" "}
-            {foodCost.toFixed(1)}%. Two small changes can recover most of it.
+            {baselineLoading
+              ? "Loading the last week."
+              : baselineError
+                ? baselineError
+                : (() => {
+              const spendDelta = Math.round(spend - baseSpend)
+              const drivers: string[] = []
+              if (supplierChange !== 0) {
+                drivers.push(`supplier prices ${supplierChange > 0 ? "up" : "down"} ${Math.abs(supplierChange)}%`)
+              }
+              if (menuChange !== 0) {
+                drivers.push(`menu prices ${menuChange > 0 ? "up" : "down"} ${Math.abs(menuChange)}%`)
+              }
+              if (covers !== baseCovers) {
+                drivers.push(`${covers.toLocaleString()} covers versus a baseline of ${baseCovers.toLocaleString()}`)
+              }
+              const lead = drivers.length ? drivers.join(", ") : "Drivers are at the baseline"
+              const spendText =
+                spendDelta === 0
+                  ? "Weekly order spend stays at the baseline"
+                  : `Weekly order spend ${spendDelta > 0 ? "rises" : "falls"} by $${Math.abs(spendDelta).toLocaleString()}`
+              return `${lead}. ${spendText}. In this model, food cost moves from ${baseFood.toFixed(1)}% to ${foodCost.toFixed(1)}%.`
+            })()}
           </AgentCallout>
           <h2>Baseline vs scenario</h2>
           <div className="scenario-table">
@@ -285,13 +382,22 @@ export function WhatIfPage({
               <span>Scenario</span>
               <span>Δ</span>
             </div>
-            {[
-              ["Food cost %", baseFood, foodCost, "%"],
-              ["Weekly order spend", baseSpend, spend, "$"],
-              ["Waste", 412, waste, "$"],
-              ["Labor cost %", 27.2, labor, "%"],
-              ["Gross margin", roundMargin, margin, "%"],
-            ].map(([name, base, current, unit]) => {
+            {(baselineLoading || baselineError
+              ? []
+              : baseline
+              ? [
+                  ["Food cost %", baseFood, foodCost, "%"],
+                  ["Weekly order spend", baseSpend, spend, "$"],
+                  ["Gross margin", roundMargin, margin, "%"],
+                ]
+              : [
+                  ["Food cost %", baseFood, foodCost, "%"],
+                  ["Weekly order spend", baseSpend, spend, "$"],
+                  ["Waste", 412, waste, "$"],
+                  ["Labor cost %", 27.2, labor, "%"],
+                  ["Gross margin", roundMargin, margin, "%"],
+                ]
+            ).map(([name, base, current, unit]) => {
               const delta = Number(current) - Number(base)
               return (
                 <div className="tr" key={String(name)}>
@@ -322,14 +428,32 @@ export function WhatIfPage({
           </div>
           <div className="recommended">
             <h2>Recommended moves</h2>
-            <label>
-              <input type="checkbox" /> Switch oat milk to Meadow Co.
-              <b>+$420/month</b>
-            </label>
-            <label>
-              <input type="checkbox" /> Add $0.40 to dairy-heavy drinks
-              <b>+$690/month</b>
-            </label>
+            {baselineLoading || baselineError ? null : baseline ? (
+              whatIfMoves({
+                supplierChangePct: supplierChange,
+                menuChangePct: menuChange,
+                baseSpend,
+                baseFoodPct: baseFood,
+                scenarioFoodPct: foodCost,
+              }).map((move) => (
+                <label key={move.label}>
+                  <input type="checkbox" readOnly checked />
+                  {move.label}
+                  <b>{move.effect}</b>
+                </label>
+              ))
+            ) : (
+              <>
+                <label>
+                  <input type="checkbox" /> Switch oat milk to Meadow Co.
+                  <b>+$420/month</b>
+                </label>
+                <label>
+                  <input type="checkbox" /> Add $0.40 to dairy-heavy drinks
+                  <b>+$690/month</b>
+                </label>
+              </>
+            )}
           </div>
           <div className="save-scenario">
             <AppButton primary onClick={save}>
@@ -348,7 +472,9 @@ export function WhatIfPage({
             <button
               onClick={() => {
                 setPrompt(s.name)
-                setSupplierChange(Math.round((s.foodCost - 29.4) / 0.08))
+                if (s.covers != null) setCovers(s.covers)
+                if (s.supplierChange != null) setSupplierChange(s.supplierChange)
+                if (s.menuChange != null) setMenuChange(s.menuChange)
               }}
               key={s.id}
             >
@@ -416,10 +542,24 @@ export function MenuPage({
   navigate,
   openPanel,
   selectedOutlet,
+  board,
 }: {
   navigate: (r: string) => void
   openPanel: (p: Panel) => void
   selectedOutlet: string
+  board?: {
+    id: string
+    name: string
+    category: string
+    soldPerWeek: number
+    foodCostPct: number
+    margin: number
+    quadrant: string
+    suggestion: string
+    action: string
+    x: number
+    y: number
+  }[]
 }) {
   const dishOutlets: Record<string, string> = {
     "avocado-toast": "deli",
@@ -428,12 +568,29 @@ export function MenuPage({
     granola: "roadhouse",
     "almond-croissant": "deli",
   }
-  const visibleDishes = dishes.filter(
-    (dish) =>
-      selectedOutlet === "all" ||
-      dishOutlets[dish.id] === selectedOutlet ||
-      dishOutlets[dish.id] === "all",
-  )
+  const visibleDishes = board
+    ? board
+    : dishes
+        .filter(
+          (dish) =>
+            selectedOutlet === "all" ||
+            dishOutlets[dish.id] === selectedOutlet ||
+            dishOutlets[dish.id] === "all",
+        )
+        .map((dish) => ({
+          id: dish.id,
+          name: dish.name,
+          category: dish.category,
+          soldPerWeek: dish.sold,
+          foodCostPct: dish.foodCost,
+          margin: dish.margin,
+          quadrant: dish.quadrant,
+          suggestion: dish.suggestion,
+          action: "keep",
+          x: dish.x,
+          y: dish.y,
+        }))
+  const attention = visibleDishes.filter((dish) => dish.action !== "keep").length
   return (
     <PageContainer>
       <PageHeader
@@ -453,9 +610,9 @@ export function MenuPage({
       </PageHeader>
       <Properties
         items={[
-          ["Period", "Last 8 weeks"],
+          ["Period", board ? "Last 4 weeks vs the 4 before" : "Last 8 weeks"],
           ["Menu items", visibleDishes.length],
-          ["Needs attention", <Tag tone="orange">3 dishes</Tag>],
+          ["Needs attention", <Tag tone="orange">{attention} dishes</Tag>],
         ]}
       />
       <div className="matrix">
@@ -500,8 +657,8 @@ export function MenuPage({
             >
               <strong>{dish.name}</strong>
               <span>{dish.category}</span>
-              <span>{dish.sold}</span>
-              <span>{dish.foodCost}%</span>
+              <span>{dish.soldPerWeek}</span>
+              <span>{dish.foodCostPct}%</span>
               <span>${dish.margin.toFixed(2)}</span>
               <Tag
                 tone={
@@ -534,13 +691,48 @@ export function DishPage({
   id,
   showToast,
   openPanel,
+  live,
+  onAsk,
 }: {
   id: string
   showToast: (t: string) => void
   openPanel: (p: Panel) => void
+  live?: {
+    name: string
+    category: string
+    quadrant: string
+    soldPerWeek: number
+    foodCostPct: number
+    margin: number
+    suggestion: string
+    action: string
+    suggestedPrice: number | null
+    recipe: { name: string; cost: number }[]
+  }
+  onAsk?: () => void
 }) {
-  const dish = dishes.find((d) => d.id === id) || dishes[0]
-  const total = dish.recipe.reduce((sum, [, cost]) => sum + Number(cost), 0)
+  const fixture = dishes.find((d) => d.id === id)
+  const dish = live ?? (fixture
+    ? {
+        name: fixture.name,
+        category: fixture.category,
+        quadrant: fixture.quadrant,
+        soldPerWeek: fixture.sold,
+        foodCostPct: fixture.foodCost,
+        margin: fixture.margin,
+        suggestion: fixture.suggestion,
+        action: "keep",
+        recipe: fixture.recipe.map(([name, cost]) => ({ name: String(name), cost: Number(cost) })),
+      }
+    : null)
+  if (!dish) {
+    return (
+      <PageContainer>
+        <PageHeader icon="≡" title="Dish" subtitle="Loading the recipe and the suggestion." crumbs={["Insights & Planning", "Menu Engineering"]} />
+      </PageContainer>
+    )
+  }
+  const total = dish.recipe.reduce((sum, line) => sum + line.cost, 0)
   return (
     <PageContainer>
       <PageHeader
@@ -564,28 +756,30 @@ export function DishPage({
       </PageHeader>
       <Properties
         items={[
-          ["Sold/week", dish.sold],
-          ["Food cost", `${dish.foodCost}%`],
+          ["Sold/week", dish.soldPerWeek],
+          ["Food cost", `${dish.foodCostPct}%`],
           ["Margin", `$${dish.margin.toFixed(2)}`],
-          ["Quadrant", <Tag tone="yellow">{dish.quadrant}</Tag>],
+          ["Quadrant", <Tag tone={dish.quadrant === "Stars" ? "green" : dish.quadrant === "Dogs" ? "red" : "yellow"}>{dish.quadrant}</Tag>],
         ]}
       />
       <AgentCallout
         actions={{
-          approve: () => showToast(`Approved · ${dish.suggestion}`),
+          approve: () => {
+            if (onAsk && live?.suggestedPrice != null) onAsk()
+            else showToast(`Noted · ${dish.suggestion}`)
+          },
           edit: () => openPanel({ type: "edit", title: "Edit recommendation" }),
           skip: () => showToast("Suggestion skipped"),
         }}
       >
-        {dish.suggestion}. This could improve monthly contribution by an
-        estimated $380 without reducing demand.
+        {dish.suggestion}
       </AgentCallout>
       <section className="recipe-cost">
         <h2>Recipe cost breakdown</h2>
-        {dish.recipe.map(([name, cost]) => (
-          <div key={String(name)}>
-            <span>{name}</span>
-            <strong>${Number(cost).toFixed(2)}</strong>
+        {dish.recipe.map((line) => (
+          <div key={line.name}>
+            <span>{line.name}</span>
+            <strong>${line.cost.toFixed(2)}</strong>
           </div>
         ))}
         <div className="total">
@@ -595,22 +789,13 @@ export function DishPage({
       </section>
       <section className="dish-suggestions">
         <h2>Suggestions</h2>
-        {[
-          "Reprice by $1.00",
-          "Reduce avocado portion by 10%",
-          "Rename for clearer value",
-          "Remove from weekday menu",
-        ].map((item, i) => (
-          <button onClick={() => showToast(`${item} selected`)} key={item}>
-            <span>
-              <Tag tone={i === 0 ? "green" : "grey"}>
-                {i === 0 ? "RECOMMENDED" : "OPTION"}
-              </Tag>
-              <strong>{item}</strong>
-            </span>
-            <b>›</b>
-          </button>
-        ))}
+        <button onClick={() => showToast(dish.suggestion)}>
+          <span>
+            <Tag tone="green">RECOMMENDED</Tag>
+            <strong>{dish.suggestion}</strong>
+          </span>
+          <b>›</b>
+        </button>
       </section>
       <CommandHint />
     </PageContainer>
@@ -619,7 +804,7 @@ export function DishPage({
 
 export function PrepPage({
   selectedOutlet,
-  showToast,
+  showToast: _showToast,
   openPanel,
   sheet,
   date: sheetDate,
@@ -630,15 +815,17 @@ export function PrepPage({
   sheet?: { id: string; station: string; item: string; qty: number; unit: string; toPrep: number }[]
   date?: string
 }) {
-  const [date, setDate] = useState(sheetDate ?? "2026-03-14")
-  useEffect(() => {
-    if (sheetDate) setDate(sheetDate)
-  }, [sheetDate])
+  const [date, setDate] = useState(sheetDate ?? "")
   const [outlet, setOutlet] = useState(
     selectedOutlet === "all" ? "deli" : selectedOutlet,
   )
+  const prep = usePrep(outlet, date || undefined)
+  useEffect(() => {
+    if (!date && prep.data?.date) setDate(prep.data.date)
+  }, [date, prep.data?.date])
   const [done, setDone] = useState<string[]>([])
-  const list = sheet ?? prepItems
+  const blocked = prep.error instanceof Error ? prep.error.message : null
+  const list = blocked ? [] : prep.data?.items ?? sheet ?? prepItems
   const progress = Math.round((done.length / Math.max(list.length, 1)) * 100)
   return (
     <PageContainer>
@@ -648,12 +835,7 @@ export function PrepPage({
         subtitle="The right prep, by station, for the service ahead."
         crumbs={["Insights & Planning", "Prep Sheets"]}
       >
-        <button onClick={() => showToast("Print dialog opened")}>Print</button>
-        <button
-          onClick={() => showToast("Prep sheet shared to kitchen tablet")}
-        >
-          Share to kitchen tablet
-        </button>
+        <button onClick={() => window.print()}>Print</button>
         <button
           onClick={() =>
             openPanel({ type: "edit", title: "Prep sheet options" })
@@ -662,6 +844,7 @@ export function PrepPage({
           •••
         </button>
       </PageHeader>
+      {blocked ? <p>{blocked}</p> : null}
       <div className="prep-selectors">
         <label>
           Date
@@ -684,19 +867,30 @@ export function PrepPage({
         <div>
           <span>Progress</span>
           <strong>
-            {done.length}/{prepItems.length} · {progress}%
+            {done.length}/{list.length} · {progress}%
           </strong>
         </div>
       </div>
       <AgentCallout>
-        Busy lunch forecast: prep 20% more avocado mash. Matcha demand is also
-        tracking above a typical Thursday.
+        {prep.data
+          ? (() => {
+              const gap = prep.data.items.reduce(
+                (best, item) => (item.toPrep > best.toPrep ? item : best),
+                prep.data.items[0],
+              )
+              return gap && gap.toPrep > 0
+                ? `${gap.item} is the largest gap: ${gap.toPrep} ${gap.unit} still to prep.`
+                : "On-hand covers this forecast."
+            })()
+          : blocked
+            ? blocked
+            : "Loading the forecast."}
       </AgentCallout>
       <div className="progress-bar">
         <i style={{ width: `${progress}%` }} />
       </div>
       <div className="prep-groups">
-        {(sheet ? [...new Set(list.map((item) => item.station))] : ["Cold", "Hot", "Pastry", "Bar"]).map((station) => (
+        {[...new Set(list.map((item) => item.station))].map((station) => (
           <section key={station}>
             <h2>
               {station}

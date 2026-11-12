@@ -1,5 +1,5 @@
 import { previewImport } from "@resto/domain";
-import { serviceContext } from "@/server/context";
+import { withOutlet } from "@/server/scope";
 import { route } from "@/server/http";
 import { asImportKind, mappingFromForm, tabularFromForm } from "@/server/spreadsheets";
 
@@ -8,10 +8,12 @@ export const POST = route(async (request: Request) => {
   const form = await request.formData();
   const kind = asImportKind(String(form.get("kind") ?? ""));
   const file = await tabularFromForm(form);
-  const preview = await previewImport(await serviceContext(), {
+  const { ctx, outlet } = await withOutlet(request, null);
+  const preview = await previewImport(ctx, {
     kind,
     file,
     mapping: mappingFromForm(form),
+    outletId: outlet,
   });
   return Response.json({ preview });
 });

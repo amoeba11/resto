@@ -28,3 +28,6 @@ export * from "./insights/actions";
 export * from "./insights/stock";
 export * from "./promotions";
 export * from "./planning";
+export * from "./menu";
+export * from "./ask";
+export * from "./search";

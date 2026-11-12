@@ -1,7 +1,7 @@
-import { createDb, DEMO_ORG_ID, DEMO_OWNER_ID, insights, seedDemo, stockLevels, type DbHandle } from "@resto/db";
+import { createDb, DEMO_ORG_ID, DEMO_OWNER_ID, auditLog, insights, seedDemo, stockLevels, type DbHandle } from "@resto/db";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { actOnInsight, detectInsights, saveInsights } from "../src";
+import { actOnInsight, detectInsights, feedbackInsight, listWaste, saveInsights, summarizeWaste } from "../src";
 
 let handle: DbHandle;
 const today = new Date("2026-03-13T12:00:00Z");
@@ -45,6 +45,31 @@ describe("insights", () => {
     const open = rows.filter((row) => row.status === "open");
     expect(open).toHaveLength(first);
     expect(new Set(open.map((row) => row.id)).size).toBe(open.length);
+  });
+
+  it("records feedback without dismissing the finding or changing its dollars", async () => {
+    const [row] = await handle.db.select().from(insights).where(eq(insights.status, "open"));
+    const before = row!.impact;
+    const result = await feedbackInsight(ctx(), row!.id, DEMO_OWNER_ID, true);
+    expect(result).toMatchObject({ id: row!.id, status: "open", useful: true });
+    const [after] = await handle.db.select().from(insights).where(eq(insights.id, row!.id));
+    expect(after?.status).toBe("open");
+    expect(after?.impact).toBe(before);
+    const notes = await handle.db.select().from(auditLog).where(eq(auditLog.action, "insights.feedback"));
+    expect(notes.some((note) => note.subjectId === row!.id)).toBe(true);
+  });
+
+  it("sums waste by outlet and reason without inventing a week", async () => {
+    const logs = await listWaste(ctx());
+    const summary = summarizeWaste(logs);
+    const total = Math.round(logs.reduce((sum, log) => sum + log.cost, 0) * 100) / 100;
+    const outlets = Math.round(summary.byOutlet.reduce((sum, row) => sum + row.cost, 0) * 100) / 100;
+    const reasons = Math.round(summary.byReason.reduce((sum, row) => sum + row.cost, 0) * 100) / 100;
+    expect(outlets).toBe(total);
+    expect(reasons).toBe(total);
+    expect(summary.byOutlet.map((row) => row.name).sort()).toEqual(["Deli", "Roadhouse"]);
+    expect(summary.byReason.some((row) => row.reason === "overprepped" && row.cost > 0)).toBe(true);
+    expect(summary.byWeek.length).toBeGreaterThan(4);
   });
 
   it("hands a special to promotions without sending anything", async () => {

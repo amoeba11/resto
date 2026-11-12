@@ -738,6 +738,8 @@ export function SupplierPage({
     reliabilityNote: string
     messages: { id: string; direction: string; channel: string; body: string; at: string }[]
     orders: { id: string; outletId: string; status: string; total: number; date: string }[]
+    backups?: { itemName: string; role: "primary" | "backup"; otherName: string; otherPrice: number; price: number }[]
+    minimum?: number
   }
 }) {
   const supplier = profile
@@ -788,6 +790,7 @@ export function SupplierPage({
           ["Category", <Tag tone="green">{supplier.category}</Tag>],
           ["Reliability", `${supplier.reliability}%`],
           ["Lead time", supplier.lead],
+          ["Minimum order", profile?.minimum != null ? `$${profile.minimum.toFixed(2)}` : "—"],
           ["Contact", supplier.contact],
           [
             "Outlets",
@@ -801,15 +804,21 @@ export function SupplierPage({
         <div>
           <h2>Price history</h2>
           <div className="price-chart">
-            <svg viewBox="0 0 430 150">
-              <polyline points="5,120 80,108 150,116 220,79 300,70 420,35" />
-            </svg>
+            {profile ? (
+              <Sparkline values={profile.trend.length ? profile.trend : [0, 0]} />
+            ) : (
+              <svg viewBox="0 0 430 150">
+                <polyline points="5,120 80,108 150,116 220,79 300,70 420,35" />
+              </svg>
+            )}
+            {profile ? null : (
             <div>
               <span>Dec</span>
               <span>Jan</span>
               <span>Feb</span>
               <span>Mar</span>
             </div>
+            )}
           </div>
         </div>
         <div>
@@ -818,6 +827,18 @@ export function SupplierPage({
             {profile
               ? `${profile.priceNote} ${profile.reliabilityNote}`
               : "Prices are up 8.4% over 90 days. Reliability remains above your 92% target."}
+            {profile?.backups?.length ? (
+              <span>
+                {" "}
+                {profile.backups
+                  .map((row) =>
+                    row.role === "primary"
+                      ? `${row.otherName} backs up ${row.itemName} at $${row.otherPrice.toFixed(2)}.`
+                      : `Backs up ${row.otherName} on ${row.itemName} at $${row.price.toFixed(2)}.`,
+                  )
+                  .join(" ")}
+              </span>
+            ) : null}
           </AgentCallout>
         </div>
       </section>

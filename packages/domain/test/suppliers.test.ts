@@ -25,8 +25,18 @@ describe("supplier directory", () => {
     expect(northbank?.lead).toBe("1 day");
     const coastal = rows.find((row) => row.id === "coastal-dairy");
     expect(coastal?.lead).toBe("Same day");
+    expect(coastal?.minimum).toBe(75);
+    expect(northbank?.minimum).toBe(150);
     const profile = await supplierProfile(ctx(), "northbank");
     expect(profile.priceNote).toMatch(/up/);
     expect(profile.messages).toEqual([]);
+    const coastalProfile = await supplierProfile(ctx(), "coastal-dairy");
+    expect(coastalProfile.backups.find((row) => row.itemName === "Oat milk, 32 oz")).toMatchObject({
+      role: "primary",
+      otherName: "Meadow Co.",
+      otherPrice: 2.45,
+    });
+    const meadow = await supplierProfile(ctx(), "meadow-co");
+    expect(meadow.backups.find((row) => row.itemName === "Oat milk, 32 oz")?.role).toBe("backup");
   });
 });

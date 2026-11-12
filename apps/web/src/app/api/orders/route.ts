@@ -1,6 +1,6 @@
 import { listOrders } from "@resto/domain";
 import { ORDER_STATUSES, type OrderStatus } from "@resto/shared";
-import { serviceContext } from "@/server/context";
+import { withOutlet } from "@/server/scope";
 import { route } from "@/server/http";
 
 /** GET /api/orders?outlet=roadhouse&status=sent,confirmed */
@@ -10,8 +10,9 @@ export const GET = route(async (request: Request) => {
     .get("status")
     ?.split(",")
     .filter((s): s is OrderStatus => (ORDER_STATUSES as readonly string[]).includes(s));
-  const orders = await listOrders(await serviceContext(), {
-    outletId: params.get("outlet") ?? undefined,
+  const { ctx, outlet } = await withOutlet(request, params.get("outlet"));
+  const orders = await listOrders(ctx, {
+    outletId: outlet ?? undefined,
     supplierId: params.get("supplier") ?? undefined,
     status,
   });

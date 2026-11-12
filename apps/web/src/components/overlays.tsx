@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { type Panel, pages } from "@/lib/navigation";
+import { api } from "@/lib/api";
 import { AppButton } from "@resto/ui/components/app-button";
 
 export function SidePanel({
@@ -92,8 +93,23 @@ export function CommandPalette({
   close: () => void
 }) {
   const [query, setQuery] = useState("")
+  const [hits, setHits] = useState<{ label: string; detail: string; route: string }[]>([])
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => input.current?.focus(), [])
+  useEffect(() => {
+    if (query.trim().length < 2) {
+      setHits([])
+      return
+    }
+    const handle = setTimeout(() => {
+      void api<{ hits: { label: string; detail: string; route: string }[] }>(
+        `/api/search?q=${encodeURIComponent(query)}`,
+      )
+        .then((result) => setHits(result.hits))
+        .catch(() => setHits([]))
+    }, 200)
+    return () => clearTimeout(handle)
+  }, [query])
   const results = Object.values(pages)
     .filter((page) => page.title.toLowerCase().includes(query.toLowerCase()))
     .slice(0, 8)
@@ -111,6 +127,22 @@ export function CommandPalette({
           <kbd>ESC</kbd>
         </div>
         <small>PAGES & ACTIONS</small>
+        {hits.map((hit) => (
+          <button
+            onClick={() => {
+              navigate(hit.route)
+              close()
+            }}
+            key={hit.route}
+          >
+            <i>⌕</i>
+            <span>
+              <strong>{hit.label}</strong>
+              <small>{hit.detail}</small>
+            </span>
+            <b>↵</b>
+          </button>
+        ))}
         {results.map((page) => (
           <button
             onClick={() => {
@@ -147,12 +179,29 @@ export function CommandPalette({
 
 export function AskResto({
   close,
-  showToast,
+  showToast: _showToast,
 }: {
   close: () => void
   showToast: (t: string) => void
 }) {
   const [value, setValue] = useState("")
+  const [answer, setAnswer] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  async function ask() {
+    setBusy(true)
+    setAnswer(null)
+    try {
+      const result = await api<{ answer: string }>("/api/ask", {
+        method: "POST",
+        body: JSON.stringify({ question: value }),
+      })
+      setAnswer(result.answer)
+    } catch (error) {
+      setAnswer(error instanceof Error ? error.message : "Could not answer")
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
     <div className="modal-backdrop" onMouseDown={close}>
       <div className="ask-modal" onMouseDown={(e) => e.stopPropagation()}>
@@ -177,16 +226,10 @@ export function AskResto({
             </button>
           ))}
         </div>
-        <AppButton
-          primary
-          disabled={!value}
-          onClick={() => {
-            showToast("Resto is preparing an answer")
-            close()
-          }}
-        >
-          Ask Resto
+        <AppButton primary disabled={!value || busy} onClick={() => void ask()}>
+          {busy ? "Looking…" : "Ask Resto"}
         </AppButton>
+        {answer ? <p>{answer}</p> : null}
       </div>
     </div>
   )

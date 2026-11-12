@@ -4,7 +4,7 @@
  * Nothing an approval unlocks leaves Resto until the undo window has closed; `sendGate` in
  * @resto/guardrails enforces that at send time.
  */
-import { approvals, campaigns, invoices, poLines, purchaseOrders, teamMembers, transfers, type Db } from "@resto/db";
+import { approvals, campaigns, invoices, menuItems, poLines, purchaseOrders, teamMembers, transfers, type Db } from "@resto/db";
 import {
   UNDO_WINDOW_MS,
   type ApprovalDecision,
@@ -21,7 +21,7 @@ import { round2 } from "./text";
 export type ApprovalRow = typeof approvals.$inferSelect;
 
 /** Kinds that touch money owed or prices, which only the owner decides ("Finance is owner-only"). */
-const OWNER_ONLY: ApprovalKind[] = ["credit_request", "price_change", "new_supplier", "transfer"];
+const OWNER_ONLY: ApprovalKind[] = ["credit_request", "price_change", "menu_price", "new_supplier", "transfer"];
 
 export type PurchaseOrderEdits = { lines: { poLineId: string; qty: number }[] };
 export type CreditRequestEdits = { message?: string };
@@ -119,6 +119,12 @@ export async function decideApproval(
         .update(campaigns)
         .set({ status: status === "skipped" ? "skipped" : "approved" })
         .where(eq(campaigns.id, approval.subjectId));
+    }
+
+    if (approval.kind === "menu_price" && status === "approved") {
+      const next = Number((approval.payload as { to?: number }).to);
+      invariant(Number.isFinite(next) && next > 0, "invalid_state", "The menu price approval has no price");
+      await tx.update(menuItems).set({ price: next }).where(eq(menuItems.id, approval.subjectId));
     }
 
     const [updated] = await tx
@@ -226,6 +232,11 @@ export async function undoApproval(
     }
     if (approval.kind === "transfer" && approval.status === "approved") {
       await reverseTransfer(tx, ctx.orgId, approval.subjectId);
+    }
+    if (approval.kind === "menu_price" && approval.status === "approved") {
+      const previous = Number((approval.payload as { from?: number }).from);
+      invariant(Number.isFinite(previous) && previous > 0, "invalid_state", "The old menu price was not stored");
+      await tx.update(menuItems).set({ price: previous }).where(eq(menuItems.id, approval.subjectId));
     }
 
     const [updated] = await tx

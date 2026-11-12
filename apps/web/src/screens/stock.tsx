@@ -52,7 +52,6 @@ export function CountPage({
     .filter((item) => item.outlet === activeOutlet || item.outlet === "all")
     .slice()
     .sort((a, b) => a.count / Math.max(a.par, 0.001) - b.count / Math.max(b.par, 0.001))
-    .slice(0, 8)
   const low = countItems.filter((item) => item.count < item.par)
   function addLowToOrder() {
     const lines = low.flatMap((item) => {
@@ -577,8 +576,17 @@ export function ItemPage({
   navigate: (r: string) => void
   openPanel: (p: Panel) => void
 }) {
-  const item = inventory.find((x) => x.id === id) || inventory[0]
-  const supplier = suppliers.find((x) => x.id === item.supplierId)!
+  const item = inventory.find((x) => x.id === id)
+  if (!item) {
+    return (
+      <PageContainer>
+        <PageHeader icon="▦" title="Item" subtitle="Loading this stock record." crumbs={["Stock & Waste", "Inventory"]} />
+      </PageContainer>
+    )
+  }
+  const supplier = suppliers.find((x) => x.id === item.supplierId)
+  const variance = "variance" in item ? (item as { variance?: number | null }).variance : null
+  const backup = "backupSupplier" in item ? (item as { backupSupplier?: string | null }).backupSupplier : null
   return (
     <PageContainer>
       <PageHeader
@@ -619,6 +627,8 @@ export function ItemPage({
             </Tag>,
           ],
           ["Unit cost", `$${item.unitCost.toFixed(2)}`],
+          ["Last variance", variance == null ? "No counted book" : `${variance > 0 ? "+" : ""}${variance} ${item.unit}`],
+          ["Backup supplier", backup || "None on file"],
           [
             "Outlet",
             outlets.find((o) => o.id === item.outlet)?.name || "All outlets",
@@ -630,12 +640,13 @@ export function ItemPage({
           <h2>Stock history</h2>
           <MiniLine values={item.history} />
           <div className="chart-labels">
-            <span>Mar 10</span>
-            <span>Mar 14</span>
+            <span>{variance == null ? "Mar 10" : "Earlier"}</span>
+            <span>{variance == null ? "Mar 14" : "Latest"}</span>
           </div>
         </section>
         <section>
           <h2>Supplier</h2>
+          {supplier ? (
           <button
             className="supplier-link-card"
             onClick={() => navigate(`supplier:${supplier.id}`)}
@@ -646,6 +657,9 @@ export function ItemPage({
             </span>
             <b>{supplier.reliability}% reliable　›</b>
           </button>
+          ) : (
+            <p>No supplier is linked to this item, so it stays off the order drafts.</p>
+          )}
         </section>
       </div>
       <AgentCallout>
@@ -660,13 +674,15 @@ export function ItemPage({
 
 export function WastePage({
   logs,
-  approvals,
-  setApprovals,
+  approvals: _approvals,
+  setApprovals: _setApprovals,
   showToast,
   openPanel,
   selectedOutlet,
   riskItems,
   callout,
+  onAct,
+  breakdown,
 }: {
   logs: typeof initialWasteLogs
   approvals: typeof initialApprovals
@@ -674,8 +690,14 @@ export function WastePage({
   showToast: (t: string) => void
   openPanel: (p: Panel) => void
   selectedOutlet: string
-  riskItems?: [string, string, string, string, string][]
+  riskItems?: [string, string, string, string, string, string?][]
   callout?: string
+  onAct?: (insightId: string) => Promise<string | void> | string | void
+  breakdown?: {
+    byOutlet: { name: string; cost: number }[]
+    byReason: { reason: string; cost: number }[]
+    byWeek: { week: string; cost: number }[]
+  }
 }) {
   const [special, setSpecial] = useState(false)
   const [promote, setPromote] = useState(true)
@@ -694,26 +716,16 @@ export function WastePage({
     selectedOutlet === "all"
       ? logs
       : logs.filter((log) => log.outlet === selectedOutlet)
-  function action(name: string) {
+  function action(name: string, insightId?: string) {
+    if (insightId && onAct) {
+      void Promise.resolve(onAct(insightId)).then(
+        (summary) => showToast(summary || name),
+        (error: unknown) => showToast(error instanceof Error ? error.message : "Could not take that action"),
+      )
+      return
+    }
     if (name === "Make a special") setSpecial(true)
-    else if (name === "Transfer") {
-      if (!approvals.some((a) => a.id === "waste-transfer-new"))
-        setApprovals((all) => [
-          ...all,
-          {
-            id: "waste-transfer-new",
-            type: "WASTE",
-            title: "Transfer 6 salmon portions",
-            reason: "Roadhouse → Deli · Use by tomorrow",
-            value: "$72 saved",
-            outlet: "roadhouse",
-            status: "pending",
-            relatedId: "waste-salmon",
-            sentMessage: "transfer requested",
-          },
-        ])
-      showToast("Transfer approval created")
-    } else showToast(`${name} action created`)
+    else showToast(`${name} noted`)
   }
   return (
     <PageContainer>
@@ -769,7 +781,7 @@ export function WastePage({
               <strong>{r[0]}</strong>
               <Tag tone={i < 2 ? "red" : "yellow"}>{r[1]}</Tag>
               <span>{r[2]}</span>
-              <button onClick={() => action(r[3])}>
+              <button onClick={() => action(r[3], r[5])}>
                 <Tag tone={i === 0 ? "green" : "blue"}>{r[3]}</Tag>
               </button>
             </div>
@@ -779,26 +791,41 @@ export function WastePage({
       <div className="waste-charts">
         <section>
           <h2>Waste by week</h2>
-          <MiniLine values={[620, 580, 535, 568, 486, 412]} />
+          <MiniLine values={breakdown ? breakdown.byWeek.map((row) => row.cost) : [620, 580, 535, 568, 486, 412]} />
           <div className="chart-labels">
-            <span>Feb 5</span>
-            <span>Mar 14</span>
+            <span>{breakdown?.byWeek[0]?.week ?? "Feb 5"}</span>
+            <span>{breakdown?.byWeek.at(-1)?.week ?? "Mar 14"}</span>
           </div>
         </section>
         <section>
           <h2>Waste by outlet</h2>
           <div className="bar-chart">
-            {[
-              ["Deli", 74],
-              ["Roadhouse", 88],
-            ].map(([name, value]) => (
+            {(breakdown
+              ? breakdown.byOutlet.map((row) => [row.name, row.cost] as const)
+              : ([["Deli", 74], ["Roadhouse", 88]] as const)
+            ).map(([name, value]) => (
               <div key={name}>
-                <i style={{ height: `${value}%` }} />
+                <i
+                  style={{
+                    height: `${breakdown ? Math.max(8, Math.round((Number(value) / Math.max(...breakdown.byOutlet.map((row) => row.cost), 1)) * 100)) : value}%`,
+                  }}
+                />
                 <span>{name}</span>
               </div>
             ))}
           </div>
         </section>
+        {breakdown ? (
+          <section>
+            <h2>Waste by reason</h2>
+            {breakdown.byReason.map((row) => (
+              <div key={row.reason}>
+                <span>{row.reason}</span>
+                <strong>${row.cost.toFixed(2)}</strong>
+              </div>
+            ))}
+          </section>
+        ) : null}
       </div>
       <section className="top-waste">
         <h2>Top 5 wasted items</h2>

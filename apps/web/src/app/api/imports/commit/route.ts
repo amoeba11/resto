@@ -1,5 +1,5 @@
 import { commitImport } from "@resto/domain";
-import { serviceContext } from "@/server/context";
+import { withOutlet } from "@/server/scope";
 import { route } from "@/server/http";
 import { currentMemberId } from "@/server/session";
 import { asImportKind, mappingFromForm, tabularFromForm } from "@/server/spreadsheets";
@@ -9,10 +9,12 @@ export const POST = route(async (request: Request) => {
   const form = await request.formData();
   const kind = asImportKind(String(form.get("kind") ?? ""));
   const file = await tabularFromForm(form);
-  const result = await commitImport(await serviceContext(), {
+  const { ctx, outlet } = await withOutlet(request, null);
+  const result = await commitImport(ctx, {
     kind,
     file,
     mapping: mappingFromForm(form),
+    outletId: outlet,
     actor: { type: "user", memberId: currentMemberId(request) },
   });
   return Response.json({ result });

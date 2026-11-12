@@ -56,7 +56,7 @@ export function setApiMember(next: string) {
   member = next;
 }
 
-async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const isForm = init.body instanceof FormData;
   const res = await fetch(path, {
     ...init,
@@ -367,7 +367,7 @@ export const useInsights = (outlet?: string) =>
 export const useRunInsights = () => useAction(() => api<{ count?: number; mode: string }>("/api/insights/run", { method: "POST" }));
 
 export const useInsightAction = () =>
-  useAction((input: { id: string; action: "dismiss" | "act" }) =>
+  useAction((input: { id: string; action: "dismiss" | "act" | "up" | "down" }) =>
     api<{ summary?: string }>(`/api/insights/${input.id}`, {
       method: "POST",
       body: JSON.stringify({ action: input.action }),
@@ -386,6 +386,9 @@ export type LiveInventoryItem = {
   unitCost: number;
   lastCountedAt: string | null;
   history: number[];
+  variance: number | null;
+  supplierId: string | null;
+  backupSupplier: string | null;
 };
 
 export const useInventory = () =>
@@ -406,11 +409,22 @@ export type LiveWaste = {
   loggedAt: string;
 };
 
-export const useWaste = () =>
+export type WasteBreakdown = {
+  byOutlet: { name: string; cost: number }[];
+  byReason: { reason: string; cost: number }[];
+  byWeek: { week: string; cost: number }[];
+};
+
+export const useWasteReport = () =>
   useQuery({
     queryKey: ["waste"],
-    queryFn: () => api<{ logs: LiveWaste[] }>("/api/waste").then((r) => r.logs),
+    queryFn: () => api<{ logs: LiveWaste[]; breakdown: WasteBreakdown }>("/api/waste"),
   });
+
+export const useWaste = () => {
+  const report = useWasteReport();
+  return { ...report, data: report.data?.logs };
+};
 
 export const useSaveCounts = () =>
   useAction((input: { outletId: string; counts: { itemId: string; qty: number }[] }) =>
@@ -448,6 +462,15 @@ export const useCustomers = () =>
     queryFn: () => api<{ customers: LiveCustomer[] }>("/api/customers").then((r) => r.customers),
   });
 
+export const useCustomerOrders = (id: string) =>
+  useQuery({
+    queryKey: ["customer-orders", id],
+    queryFn: () =>
+      api<{ orders: { id: string; date: string; total: number; dishes: string[] }[] }>(`/api/customers/${id}`).then(
+        (r) => r.orders,
+      ),
+  });
+
 export type LiveCampaign = {
   id: string;
   name: string;
@@ -458,6 +481,9 @@ export type LiveCampaign = {
   status: string;
   expectedUplift: number;
   segment: string;
+  offer: string;
+  message: string;
+  reasoning: string;
 };
 
 export const useCampaigns = () =>
@@ -501,6 +527,7 @@ export const useSupplier = (id: string) =>
           category: string;
           reliability: number | null;
           lead: string;
+          minimum: number;
           contact: string;
           outlets: string[];
           trend: number[];
@@ -508,6 +535,7 @@ export const useSupplier = (id: string) =>
           reliabilityNote: string;
           messages: { id: string; direction: string; channel: string; body: string; at: string }[];
           orders: { id: string; outletId: string; status: string; total: number; date: string }[];
+          backups: { itemName: string; role: "primary" | "backup"; otherName: string; otherPrice: number; price: number }[];
         };
       }>(`/api/suppliers/${id}`).then((r) => r.supplier),
   });
@@ -552,22 +580,87 @@ export type Pnl = {
   covers: number;
   foodCostPct: number;
   revenueChangePct: number;
+  priorRevenue: number;
+  priorCogs: number;
+  cogsChangePct: number;
+  commentary: string;
   note: string;
 };
 
-export const usePnl = (outlet: string) =>
+export const useWorkspace = () =>
   useQuery({
-    queryKey: ["pnl", outlet],
-    queryFn: () => api<{ pnl: Pnl }>(`/api/planning/pnl?outlet=${outlet}`).then((r) => r.pnl),
+    queryKey: ["workspace"],
+    queryFn: () =>
+      api<{
+        outlets: { id: string; name: string; address: string | null }[];
+        members: { id: string; name: string; email: string | null; role: string; outletId: string | null }[];
+      }>("/api/settings"),
+  });
+
+export const useBaseline = (outlet: string) =>
+  useQuery({
+    queryKey: ["baseline", outlet],
+    queryFn: () =>
+      api<{ baseline: { covers: number; weeklySpend: number; foodCostPct: number } }>(
+        `/api/planning/baseline?outlet=${outlet}`,
+      ).then((r) => r.baseline),
+  });
+
+export const usePnl = (outlet: string, days = 7) =>
+  useQuery({
+    queryKey: ["pnl", outlet, days],
+    queryFn: () => api<{ pnl: Pnl }>(`/api/planning/pnl?outlet=${outlet}&days=${days}`).then((r) => r.pnl),
   });
 
 export type PrepLine = { id: string; station: string; item: string; qty: number; unit: string; toPrep: number };
 
-export const usePrep = (outlet: string) =>
+export const useMenu = (outlet: string) =>
   useQuery({
-    queryKey: ["prep", outlet],
+    queryKey: ["menu", outlet],
     queryFn: () =>
-      api<{ prep: { date: string; items: PrepLine[] } }>(
-        `/api/planning/prep?outlet=${outlet === "all" ? "deli" : outlet}`,
-      ).then((r) => r.prep),
+      api<{ dishes: MenuDish[] }>(`/api/menu?outlet=${outlet}`).then((r) => r.dishes),
+  });
+
+export const useMenuDish = (id: string) =>
+  useQuery({
+    queryKey: ["menu-dish", id],
+    queryFn: () => api<{ dish: MenuDish }>(`/api/menu/${id}`).then((r) => r.dish),
+  });
+
+export const useAskMenuPrice = (id: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<{ approvalId: string; title: string }>(`/api/menu/${id}`, { method: "POST" }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["approvals"] }),
+  });
+};
+
+export type MenuDish = {
+  id: string;
+  outletId: string | null;
+  name: string;
+  category: string;
+  price: number;
+  soldPerWeek: number;
+  trendPct: number;
+  recipeCost: number;
+  foodCostPct: number;
+  margin: number;
+  quadrant: string;
+  suggestion: string;
+  action: string;
+  x: number;
+  y: number;
+  recipe: { name: string; cost: number }[];
+  suggestedPrice: number | null;
+};
+
+export const usePrep = (outlet: string, date?: string) =>
+  useQuery({
+    queryKey: ["prep", outlet, date ?? ""],
+    queryFn: () => {
+      const params = new URLSearchParams({ outlet: outlet === "all" ? "deli" : outlet })
+      if (date) params.set("date", date)
+      return api<{ prep: { date: string; items: PrepLine[] } }>(`/api/planning/prep?${params}`).then((r) => r.prep)
+    },
   });

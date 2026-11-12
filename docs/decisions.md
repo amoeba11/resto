@@ -3,11 +3,19 @@
 Short notes on choices made while building, so a later pass can change them on purpose.
 Newest first.
 
+## 11 Nov 2026 — Menu engineering
+
+- **Quadrants use the menu's own medians.** A dish is popular when its last-28-day sales are at or above the median, and profitable when contribution margin (menu price minus recipe cost at the current supplier price) is at or above the median. The four weeks before that are the trend.
+- **One suggestion, and only from a number.** A supplier price rise of at least 5% that adds $0.25 or more to the plate says reprice (the fish fry, after cod). An expiring surplus the dish actually uses says run a special. A top waste ingredient that is at least 15% of a weak plate says cut the portion. Anything else follows the quadrant: feature a puzzle or a rising star, reprice a plowhorse, remove a dog. Strawberries expire in the seed and are on no recipe, so no dish is told to special them.
+- **A manager only sees their outlet.** Ana's requests for inventory, orders, waste, customers, insights, the menu, and prep are pinned to the Deli. Asking for the Roadhouse is refused. Daniel can still ask for either outlet or both.
+- **A menu price moves only after the owner approves.** The fish fry's suggested price is the current price plus the cod increase, $21.42. Asking creates an approval and leaves the menu price at $21. A manager cannot approve it. Undo inside five minutes puts the old price back. A plowhorse "reprice" line has no suggested price, because there is no cost increase to justify a number.
+- **A waste-radar click uses the insight action.** It no longer inserts a fake transfer approval. The count review lists the outlet's book, not only the eight lowest items. The P&L period is 7 or 28 days against the window before it.
+
 ## 11 Nov 2026 — Remaining owner pages
 
 - **P&L stops at gross profit.** Revenue is POS subtotals. COGS is recipe quantity times the supplier price on the sale date. Logged waste is shown beside that and is not added again. Labor and operating expenses are not in the database, so net profit is not invented.
-- **What-if scales the last week.** Covers, recipe cost and food-cost % come from that P&L. The sliders multiply spend by covers and supplier price, and move food cost by a small amount per point of supplier or menu price. Saved scenarios stay in the browser.
-- **Prep is tomorrow's forecast.** Each line is the forecast quantity for the outlet, and "to prep" is what is still short of on hand. Stations are item categories. Checkboxes are not stored.
+- **What-if scales the last week.** Covers, recipe cost and food-cost % come from that P&L. The sliders multiply spend by covers and supplier price, and move food cost by a small amount per point of supplier or menu price. Saved scenarios stay in the browser and restore those three drivers. Opening hours is not a live driver, because labor is not in the seed. A supplier rise states the dollar change in weekly recipe cost and does not invent a menu-price offset.
+- **Prep is tomorrow's forecast.** Each line is the forecast quantity for the outlet, and "to prep" is what is still short of on hand. Stations are item categories. Checkboxes are not stored. Print opens the browser print dialog. There is no kitchen-tablet share. Notification checkboxes are not stored.
 - **Agent settings write the org-wide limit row.** Enabled, spend cap per order, and messages per week. Approved suppliers stay as seeded; editing that list from a text box was too easy to break the ordering demo.
 
 ## 11 Nov 2026 — Inventory data foundation

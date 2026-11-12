@@ -7,6 +7,7 @@ import { readCsv, readTabular } from "../src/spreadsheets/read";
 import {
   commitImport,
   exportDataset,
+  exportRows,
   previewImport,
   templateFile,
 } from "../src/spreadsheets/transfer";
@@ -131,5 +132,31 @@ describe("import and export", () => {
       expect(required.length).toBeGreaterThan(0);
       expect(table.rows.length).toBeGreaterThan(0);
     }
+  });
+
+  it("exports inventory for one outlet", async () => {
+    const rows = await exportRows(ctx(), "inventory", "deli");
+    expect(rows.length).toBeGreaterThan(3);
+    expect(rows.every((row) => row[1] === "Deli")).toBe(true);
+    const all = await exportRows(ctx(), "inventory");
+    expect(all.length).toBeGreaterThan(rows.length);
+  });
+
+  it("does not write another outlet when access is limited to the Deli", async () => {
+    const [before] = await handle.db
+      .select()
+      .from(stockLevels)
+      .where(and(eq(stockLevels.outletId, "roadhouse"), eq(stockLevels.itemId, "whole-milk")));
+    const file = readCsv(
+      ["Product,Store,Unit,On hand,Par", '"Whole milk, 1 gal",Roadhouse,gal,1,20'].join("\n"),
+    );
+    const result = await commitImport(ctx(), { kind: "inventory", file, outletId: "deli" });
+    expect(result.written).toBe(0);
+    expect(result.errors[0]?.message).toMatch(/outside your access/);
+    const [after] = await handle.db
+      .select()
+      .from(stockLevels)
+      .where(and(eq(stockLevels.outletId, "roadhouse"), eq(stockLevels.itemId, "whole-milk")));
+    expect(after?.onHand).toBe(before?.onHand);
   });
 });

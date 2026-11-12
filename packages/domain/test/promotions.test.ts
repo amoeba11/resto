@@ -1,8 +1,8 @@
-import { createDb, DEMO_ORG_ID, DEMO_OWNER_ID, approvals, seedDemo, type DbHandle } from "@resto/db";
+import { approvals, createDb, DEMO_ORG_ID, DEMO_OWNER_ID, seedDemo, type DbHandle } from "@resto/db";
 import { MockMessenger } from "@resto/integrations";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { decideApproval, detectInsights, draftCampaigns, saveInsights, sendCampaign } from "../src";
+import { decideApproval, detectInsights, draftCampaigns, customerHistory, saveInsights, sendCampaign } from "../src";
 
 let handle: DbHandle;
 let clock = new Date("2026-03-13T16:00:00Z");
@@ -49,5 +49,12 @@ describe("promotions", () => {
     expect(result.sent).toBeGreaterThan(0);
     expect(result.blocked).toBeGreaterThan(0);
     expect(messenger.outbox.every((message) => message.channel === "whatsapp")).toBe(true);
+  });
+
+  it("ties Lena's history to a real pastrami check", async () => {
+    const orders = await customerHistory(ctx(), "cus_lena");
+    expect(orders.length).toBeGreaterThan(0);
+    expect(orders.some((order) => order.dishes.includes("Pastrami on rye"))).toBe(true);
+    expect(orders.every((order) => order.total > 0)).toBe(true);
   });
 });
